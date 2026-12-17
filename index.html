@@ -66,11 +66,10 @@ label{display:flex;align-items:center;gap:8px;padding:6px;color:var(--dim);curso
 </div>
 <script>
 /* ================================================================
-   ⚠️  ВПИШИ СВОИ ЗНАЧЕНИЯ TELEGRAM ЗДЕСЬ:
-   1. @BotFather → /newbot → получи токен вида "1234567:AAE..."
-   2. Добавь бота администратором в свой канал (право "Публикация")
-   3. Узнай chat_id канала: перешли пост из канала боту @userinfobot
-      — он покажет ID вида "-1001234567890"
+   ⚠️  TELEGRAM — ВПИШИ СВОИ ЗНАЧЕНИЯ:
+   1. @BotFather → /newbot → токен
+   2. Добавь бота админом в канал (право "Публикация")
+   3. chat_id канала: перешли пост из канала боту @userinfobot
    ================================================================ */
 const TG_TOKEN = "9250395277:AAGe3jFdMo8cHfpTnK24cP5rb_2ni1D4fb8";   // ← например "1234567:AAE..."
 const TG_CHAT  = "-1005608911371";   // ← например "-1001234567890"
@@ -89,12 +88,19 @@ function imgURL(u){return typeof u==="string"&&/^https?:\/\//i.test(u)}
 function normalize(url,title,link,source,mood=false,author="",date=""){if(!imgURL(url))return null;return{url,title:title||"Без названия",link:imgURL(link)?link:url,source,mood,author:author||"",date:date||""}}
 async function preload(u){return new Promise((ok,no)=>{const im=new Image(),t=setTimeout(()=>{im.src="";no(Error("timeout"))},16000);im.onload=()=>{clearTimeout(t);ok(u)};im.onerror=()=>{clearTimeout(t);no(Error("image"))};im.referrerPolicy="no-referrer";im.src=u})}
 
+// Прокси для форумов (CORS)
+const PROXY = "https://api.allorigins.win/raw?url=";
+async function proxied(url){const r=await fetch(PROXY+enc(url));if(!r.ok)throw Error("proxy "+r.status);return r.text()}
+
 const WORDS=["people","portrait","street","family","room","kitchen","party","holiday","travel","dog","cat","food","desk","bedroom","school","market","train","bus","concert","wedding","birthday","old photo","friends","selfie","garden","shop","rain","snow","night","summer","winter","museum","car","house","window","beach","mountain","village","city","art","drawing","collection","memory","daily life","random","commute","home","messy room","pet","cooking","gardening","street art","festival","protest","crowd","office","hospital","church","hangout","chat","screenshot","meme"];
 const MOOD=["abandoned","empty room","fog","night street","old building","lonely","liminal","strange room","dark hallway","empty station","mist","shadow","ruins","unknown place","quiet street","backrooms","uncanny","eerie","forgotten","nostalgic","vintage","old photo","polaroid","film grain","blurry","weird","creepy","surreal"];
-const SUBS=["pics","itookapicture","photographs","TheWayWeWere","OldSchoolCool","mildlyinteresting","interestingasfuck","FoundPhotos","AccidentalWesAnderson","streetphotography","phoneography","blurryphotos","screenshots","softwaregore","techsupportgore","battlestations","desksetup","consolegore","cringe","facepalm","mildlyinfuriating","oddlysatisfying","beamazed","woahdude","nextfuckinglevel","Damnthatsinteresting","CasualConversation","analog","expiredfilm","Polaroid","vintagephotography"];
+const SUBS=["pics","itookapicture","photographs","TheWayWeWere","OldSchoolCool","mildlyinteresting","interestingasfuck","FoundPhotos","AccidentalWesAnderson","streetphotography","phoneography","blurryphotos","screenshots","softwaregore","techsupportgore","battlestations","desksetup","consolegore","cringe","facepalm","mildlyinfuriating","oddlysatisfying","beamazed","woahdude","nextfuckinglevel","Damnthatsinteresting","CasualConversation","analog","expiredfilm","Polaroid","vintagephotography","memes","me_irl"];
 const MASTODON=["mastodon.social","mastodon.online","mastodon.world","mstdn.social","photog.social"];
 const PIXELFED=["pixelfed.social","pixelfed.de","metapixl.com","pixelfed.fr","pixelfed.ca"];
 const ARCHIVE_COLLECTIONS="opensource_image,flickr,usgovernment,smithsonian,prelinger,metropolitanmuseum";
+
+// --- Redlib инстансы ---
+const REDLIB_HOSTS=["https://redlib.catsarch.com","https://redlib.privacydev.net","https://redlib.nerdvpn.de","https://libreddit.privacydev.net","https://red.artemislena.eu","https://reddit.adminforge.de","https://redlib.minihoot.site","https://redlib.perennialte.ch","https://libreddit.lunar.icu","https://r.ahwx.org","https://libredd.it","https://libreddit.spike.codes","https://libreddit.dothq.co","https://l.opnxng.com","https://libreddit.bus-hit.me","https://red.ngn.tf","https://lr.n8pjl.ca"];
 
 const seen=new Set(store.get("seen",[]));let seenCount=0;
 function mark(k){if(!k)return;seen.add(k);if(++seenCount%15===0)store.set("seen",[...seen].slice(-5000))}
@@ -103,30 +109,132 @@ addEventListener("pagehide",()=>store.set("seen",[...seen].slice(-5000)));
 function poolSource(name,fn,weight=1,mood=false,stranger=false,archive=false){return{name,weight,mood,stranger,archive,enabled:true,fail:0,until:0,cache:[],async get(isMood){if(!this.cache.length){let a=await fn(isMood);this.cache=shuffle((a||[]).filter(Boolean))}if(!this.cache.length)throw Error("Пустая выдача");return this.cache.pop()}}}
 
 const SOURCES={
- reddit:poolSource("Reddit — фотографии пользователей",async mood=>{
+ // ============ REDDIT через REDLIB ============
+ reddit:poolSource("Reddit (Redlib) — фото и мемы",async mood=>{
    const subs=mood?["AbandonedPorn","liminalspace","urbanexploration","TheNightFeeling","itookapicture"]:SUBS;
-   const sub=pick(subs),sort=pick(["new","hot","top"]);
-   const j=await json(`https://www.reddit.com/r/${sub}/${sort}.json?limit=100&t=week`);
+   const sub=pick(subs),sort=pick(["hot","new","top"]);
+   let j=null;
+   for(const host of shuffle(REDLIB_HOSTS)){
+     try{
+       j=await json(`${host}/r/${sub}/${sort}.json?limit=100`);
+       if(j?.data?.children?.length)break;
+     }catch{}
+   }
+   if(!j)throw Error("Redlib недоступен");
    const out=[];
-   for(const p of j.data?.children||[]){const d=p.data;if(!d||d.over_18)continue;
-     const add=(u,title)=>{if(imgURL(u)&&!/(v.redd.it|youtube|youtu.be)/i.test(u))out.push(normalize(u,title||d.title,`https://www.reddit.com${d.permalink}`,"Reddit",mood,d.author))};
+   for(const p of j.data.children){
+     const d=p.data;if(!d||d.over_18)continue;
+     const add=(u,title)=>{if(imgURL(u)&&!/(v.redd.it|youtube|youtu.be)/i.test(u))out.push(normalize(u,title||d.title,`https://www.reddit.com${d.permalink}`,"Reddit (Redlib)",mood,d.author))};
      if(d.post_hint==="image"||/\.(jpg|jpeg|png|webp)(\?|$)/i.test(d.url||""))add(d.url_overridden_by_dest||d.url,d.title);
      if(d.preview?.images)for(const im of d.preview.images){let u=im.source?.url?.replaceAll("&amp;","&");add(u,d.title)}
      if(d.gallery_data?.items&&d.media_metadata)for(const g of d.gallery_data.items){const m=d.media_metadata[g.media_id];if(m?.s?.u)add(m.s.u.replaceAll("&amp;","&"),d.title)}
-   }return out;
+   }
+   return out;
  },2.6,true,true),
 
+ // ============ PIKABU ============
+ pikabu:poolSource("Pikabu — посты с фото",async mood=>{
+   try{
+     const tag=pick(mood?["эзотерика","мистика","ночь","заброшенное"]:["мемы","интересное","животные","еда","рецепты","фото","истории","будни"]);
+     const html=await proxied(`https://pikabu.ru/tag/${enc(tag)}/hot`);
+     const doc=new DOMParser().parseFromString(html,"text/html");
+     const out=[];
+     doc.querySelectorAll("article.story").forEach(a=>{
+       const img=a.querySelector("img.story-image__img, img[data-src]");
+       const link=a.querySelector("a.story__title")?.href||a.querySelector("a")?.href;
+       const title=a.querySelector("a.story__title")?.textContent?.trim()||"Pikabu";
+       if(img?.src||img?.dataset?.src)out.push(normalize(img.src||img.dataset.src,title,link,"Pikabu",mood));
+     });
+     return out;
+   }catch{return[]}
+ },2.2,true,true),
+
+ // ============ JOYREACTOR ============
+ joyreactor:poolSource("JoyReactor — мемы и картинки",async mood=>{
+   try{
+     const tag=pick(mood?["мистика","эзотерика","страшное"]:["мемы","гифки","картинки","фото","смешное","интересное"]);
+     const q=`{tag(name:"${tag}"){postPager(type:HOT){posts{id title text link{id} images{id url} author{username}}}}}`;
+     const r=await fetch(PROXY+enc("https://api.joyreactor.cc/graphql"),{
+       method:"POST",headers:{"Content-Type":"application/json"},
+       body:JSON.stringify({query:q})
+     });
+     const j=await r.json();
+     const posts=j?.data?.tag?.postPager?.posts||[];
+     const out=[];
+     for(const p of posts){
+       for(const im of p.images||[]){
+         if(im?.url)out.push(normalize(im.url,p.title||"JoyReactor",`https://joyreactor.cc/post/${p.id}`,"JoyReactor",mood,p.author?.username||""));
+       }
+     }
+     return out;
+   }catch{return[]}
+ },1.8,true,true),
+
+ // ============ DTF ============
+ dtf:poolSource("DTF — посты с фото",async mood=>{
+   try{
+     const j=await json("https://api.dtf.ru/v2.1/timeline?subsite=1&sorting=hot&page=1");
+     const out=[];
+     for(const it of j?.result?.items||[]){
+       const imgs=it?.attachments?.filter(a=>a?.type==="image")||[];
+       for(const im of imgs){
+         if(im?.url)out.push(normalize(im.url,it.title||"DTF",`https://dtf.ru/${it?.id}`,"DTF",mood,it?.author?.name||""));
+       }
+     }
+     return out;
+   }catch{return[]}
+ },1.5,true,true),
+
+ // ============ HABR ============
+ habr:poolSource("Habr — статьи с картинками",async mood=>{
+   try{
+     const j=await json("https://habr.com/kek/v2/articles/?fl=ru&hl=ru&sort=date&page=1");
+     const out=[];
+     for(const a of j?.data?.articles||[]){
+       const img=a?.leadData?.imageUrl||a?.cover?.url;
+       if(img)out.push(normalize(img,a.title||"Habr",`https://habr.com/ru/articles/${a.id}`,"Habr",mood,a?.author?.name||""));
+     }
+     return out;
+   }catch{return[]}
+ },1.2,true,false),
+
+ // ============ Русские форумы (через RSS/прокси) ============
+ ruForums:poolSource("Русские форумы — мамы, эзотерика, кулинария",async mood=>{
+   const feeds=[
+     "http://mamas.ru/forum/rss.php",
+     "https://vodoleyforum.ru/external.php?type=RSS2",
+     "https://forum.calorizator.ru/feed.php",
+     "https://forum.thesoul.ru/feed.php",
+     "https://womens-whim.ucoz.ru/rss"
+   ];
+   const url=pick(feeds);
+   try{
+     const xml=await proxied(url);
+     const doc=new DOMParser().parseFromString(xml,"text/xml");
+     const out=[];
+     doc.querySelectorAll("item").forEach(it=>{
+       const title=it.querySelector("title")?.textContent||"";
+       const link=it.querySelector("link")?.textContent||"";
+       const desc=it.querySelector("description")?.textContent||"";
+       const imgMatch=desc.match(/<img[^>]+src="([^"]+)"/);
+       if(imgMatch)out.push(normalize(imgMatch[1],title,link,"Русский форум",mood));
+     });
+     return out;
+   }catch{return[]}
+ },1.4,true,true),
+
+ // ============ Остальные источники (без изменений) ============
  mastodon:poolSource("Mastodon — открытые фотоленты",async mood=>{
    const host=pick(MASTODON);
    const tag=mood?pick(["filmphotography","streetphotography","abandoned","nightphotography"]):pick(["photography","dailylife","filmphotography","streetphotography","portrait"]);
    let j;try{j=await json(`https://${host}/api/v1/timelines/tag/${enc(tag)}?only_media=true&limit=40`)}catch{j=await json(`https://${host}/api/v1/timelines/public?only_media=true&limit=40`)}
    const out=[];
-   for(const p of j){for(const a of p.media_attachments||[]){if(a.type==="image")out.push(normalize(a.url||a.preview_url,p.spoiler_text||p.content?.replace(/<[^>]*>/g,"").slice(0,100)||"Публикация Mastodon",p.url,"Mastodon",mood,p.account?.display_name||p.account?.username))}}
+   for(const p of j){for(const a of p.media_attachments||[]){if(a.type==="image")out.push(normalize(a.url||a.preview_url,p.spoiler_text||p.content?.replace(/<[^>]*>/g,"").slice(0,100)||"Mastodon",p.url,"Mastodon",mood,p.account?.display_name||p.account?.username))}}
    return out;
  },2.2,true,true),
 
  bluesky:poolSource("Bluesky — публичные посты",async mood=>{
-   const q=pick(mood?["night","abandoned","fog","empty","strange","filmphotography","35mm"]:["photo","today","my dog","street","family","travel","friends","selfie","my cat","beautiful day","old photo","concert","food","random","daily life","walk","filmphotography","polaroid"]);
+   const q=pick(mood?["night","abandoned","fog","empty","strange"]:["photo","today","my dog","street","family","travel","friends","selfie","my cat","beautiful day","old photo","concert","food","random"]);
    const j=await json(`https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${enc(q)}&limit=100&sort=latest`);
    const out=[];
    for(const p of j.posts||[]){const imgs=p.embed?.images||p.embed?.media?.images||[];for(const im of imgs){const ref=im.image?.ref?.$link;if(ref){const u=`https://cdn.bsky.app/img/feed_fullsize/plain/${p.author.did}/${ref}@jpeg`;out.push(normalize(u,im.alt||p.record?.text?.slice(0,100),`https://bsky.app/profile/${p.author.handle}/post/${p.uri.split("/").pop()}`,"Bluesky",mood,p.author.displayName||p.author.handle))}}}
@@ -139,7 +247,7 @@ const SOURCES={
  },1.3,true,true),
 
  flickr:poolSource("Flickr — публичные фото",async mood=>{
-   const tags=mood?pick(["night","abandoned","fog","street","old","vintage","liminal","empty","filmphotography","polaroid"]):pick(["daily life","family","friends","selfie","travel","food","dog","cat","random","home","walk","filmphotography","35mm"]);
+   const tags=mood?pick(["night","abandoned","fog","street","old","vintage","liminal","empty"]):pick(["daily life","family","friends","selfie","travel","food","dog","cat","random","home","walk"]);
    const url=`https://api.flickr.com/services/feeds/photos_public.gne?format=json&nojsoncallback=1&tags=${enc(tags)}&tagmode=any`;
    const j=await json(url);
    return (j.items||[]).map(item=>{let u=item.media?.m;if(u)u=u.replace(/_m\.jpg$/,"_b.jpg");return normalize(u,item.title,item.link,"Flickr",mood,item.author)}).filter(Boolean);
@@ -216,11 +324,6 @@ const SOURCES={
    return (j.items||[]).map(x=>normalize(x.edmIsShownBy?.[0]||x.edmPreview?.[0],x.title?.[0],x.guid,"Europeana",mood,x.dcCreator?.[0]||"")).filter(Boolean);
  },.7,true,false,true),
 
- jenriks:poolSource("JENRIKS Photo Archive — по дням с 2006",async mood=>{
-   const year=rnd(2006,2024);
-   try{const j=await json(`https://jenriks.com/api/v1/photos/random?year=${year}`);const p=j?.photo||j;if(!p)return[];const u=p.image_url||p.url||p.src;return[normalize(u,p.title||"JENRIKS",p.page_url||p.link||"https://jenriks.com","JENRIKS Photo Archive",mood,p.photographer||"")]}catch{return[]}
- },1.2,true,true,true),
-
  internetArchive:poolSource("Internet Archive — архивные фото",async mood=>{
    const dateFilter=mood?"AND date:[1900-01-01 TO 2020-12-31]":"";
    const q=`mediatype:image AND format:(JPEG OR PNG) AND collection:(${ARCHIVE_COLLECTIONS}) ${dateFilter}`;
@@ -276,15 +379,14 @@ const SOURCES={
  dog:poolSource("Собаки",async()=>{const j=await json("https://dog.ceo/api/breeds/image/random/20");return(j.message||[]).map(x=>normalize(x,"Собака",x,"Dog CEO"))},.15,false,false,false)
 };
 
-// ==================== TELEGRAM (простой способ, без сервера) ====================
+// ==================== TELEGRAM ====================
 const TG_API = `https://api.telegram.org/bot${TG_TOKEN}`;
 const TG_READY = !!(TG_TOKEN && TG_CHAT);
 
-let queue = store.get("queue", []);          // [{url,title,link,source,author,date,addedAt,attempts}]
-let sentSet = new Set(store.get("sent", [])); // URL'ы, уже отправленные
+let queue = store.get("queue", []);
+let sentSet = new Set(store.get("sent", []));
 let processing = false;
 
-// Подпись: только точка-ссылка на оригинал. Ничего лишнего.
 function buildCaption(it){
   const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const link = it.link || it.url;
@@ -292,15 +394,10 @@ function buildCaption(it){
   return `<a href="${esc(link)}">.</a>`;
 }
 
-// Отправка одного фото. Пробует 3 способа по очереди:
-// 1. sendPhoto с URL (Telegram сам скачает) — быстро
-// 2. sendPhoto с блобом (браузер скачал сам) — обход CORS/hotlink
-// 3. sendDocument с блобом — до 50 МБ
 async function tgSend(item){
   const caption = buildCaption(item);
   let lastErr = "unknown";
 
-  // 1. URL → sendPhoto
   try{
     const f = new FormData();
     f.append("chat_id", TG_CHAT);
@@ -313,12 +410,11 @@ async function tgSend(item){
     lastErr = j.description || "sendPhoto url failed";
   }catch(e){ lastErr = String(e); }
 
-  // 2. Браузер скачивает картинку → sendPhoto блобом
   let blob = null;
   try{
     const ir = await fetch(item.url, {referrerPolicy:"no-referrer"});
     if(ir.ok) blob = await ir.blob();
-  }catch(e){ /* CORS → пропускаем */ }
+  }catch(e){}
 
   if(blob){
     try{
@@ -333,7 +429,6 @@ async function tgSend(item){
       lastErr = j.description || "sendPhoto blob failed";
     }catch(e){ lastErr = String(e); }
 
-    // 3. sendDocument — если фото слишком большое или не JPEG
     try{
       const f = new FormData();
       f.append("chat_id", TG_CHAT);
@@ -346,7 +441,6 @@ async function tgSend(item){
       lastErr = j.description || "sendDocument failed";
     }catch(e){ lastErr = String(e); }
   }
-
   throw new Error(lastErr);
 }
 
@@ -363,11 +457,7 @@ function queueItem(it){
   if(!TG_READY){showToast("Впиши TG_TOKEN и TG_CHAT в начале <script>");return}
   if(sentSet.has(it.url)){showToast("Уже отправлено в Telegram");return}
   if(queue.some(q=>q.url===it.url)){showToast("Уже в очереди на отправку");return}
-  queue.push({
-    url:it.url, title:it.title||"", link:it.link||it.url,
-    source:it.source||"", author:it.author||"", date:it.date||"",
-    addedAt:Date.now(), attempts:0
-  });
+  queue.push({url:it.url, title:it.title||"", link:it.link||it.url, source:it.source||"", author:it.author||"", date:it.date||"", addedAt:Date.now(), attempts:0});
   store.set("queue", queue);
   updateBadge();
   processQueue();
@@ -415,11 +505,7 @@ function sendAllFavorites(){
   const toSend = favorites.filter(f => !sentSet.has(f.url) && !queue.some(q=>q.url===f.url));
   if(!toSend.length){showToast("Нечего отправлять — всё уже в TG или в очереди");return}
   for(const f of toSend){
-    queue.push({
-      url:f.url, title:f.title||"", link:f.link||f.url,
-      source:f.source||"", author:f.author||"", date:f.date||"",
-      addedAt:Date.now(), attempts:0
-    });
+    queue.push({url:f.url, title:f.title||"", link:f.link||f.url, source:f.source||"", author:f.author||"", date:f.date||"", addedAt:Date.now(), attempts:0});
   }
   store.set("queue", queue);
   updateBadge();
@@ -600,7 +686,7 @@ const checks={};
 function renderSources(){for(const[k,s]of Object.entries(SOURCES)){checks[k].checked=s.enabled}saveSources();buffer=[];refill()}
 for(const[k,s]of Object.entries(SOURCES)){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=s.enabled;c.onchange=()=>{s.enabled=c.checked;saveSources();buffer=[];refill()};checks[k]=c;l.append(c,s.name);panel.append(l)}
 
-// --- Telegram panel (простой) ---
+// --- Telegram panel ---
 const tgBox=document.createElement("div");tgBox.className="tg-box";
 tgBox.innerHTML=`
   <h4>Telegram</h4>
@@ -656,7 +742,6 @@ addEventListener("keydown",e=>{
 });
 addEventListener("mousemove",wake);
 
-// Автозапуск очереди
 if(queue.length && TG_READY) setTimeout(()=>processQueue(), 1500);
 setInterval(()=>{ if(queue.length && !processing && TG_READY) processQueue(); }, 30000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden && queue.length && TG_READY) processQueue(); });
