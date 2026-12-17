@@ -66,13 +66,10 @@ label{display:flex;align-items:center;gap:8px;padding:6px;color:var(--dim);curso
 </div>
 <script>
 /* ================================================================
-   ⚠️  TELEGRAM — ВПИШИ СВОИ ЗНАЧЕНИЯ:
-   1. @BotFather → /newbot → токен
-   2. Добавь бота админом в канал (право "Публикация")
-   3. chat_id канала: перешли пост из канала боту @userinfobot
+   TELEGRAM — ВАШИ ЗНАЧЕНИЯ
    ================================================================ */
-const TG_TOKEN = "9250395277:AAGe3jFdMo8cHfpTnK24cP5rb_2ni1D4fb8";   // ← например "1234567:AAE..."
-const TG_CHAT  = "-1005608911371";   // ← например "-1001234567890"
+const TG_TOKEN = "9250395277:AAGe3jFdMo8cHfpTnK24cP5rb_2ni1D4fb8";
+const TG_CHAT  = "-1005608911371";
 
 const $=id=>document.getElementById(id), enc=encodeURIComponent;
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -91,8 +88,8 @@ async function preload(u){return new Promise((ok,no)=>{const im=new Image(),t=se
 // CORS-прокси (несколько, с fallback)
 const PROXIES=[
   "https://api.allorigins.win/raw?url=",
-  "https://corsproxy.io/?url=",
-  "https://cors-anywhere.herokuapp.com/"
+  "https://api.codetabs.com/v1/proxy?quest=",
+  "https://corsproxy.io/?url="
 ];
 async function proxied(url){
   for(const p of PROXIES){
@@ -178,18 +175,20 @@ const SOURCES={
    }catch{return[]}
  },2.2,true,true),
 
- // ============ JOYREACTOR через HTML ============
+ // ============ JOYREACTOR через RSS ============
  joyreactor:poolSource("JoyReactor — мемы и картинки",async mood=>{
    try{
      const tag=pick(mood?["мистика","эзотерика","страшное"]:["мемы","гифки","картинки","фото","смешное","интересное"]);
-     const html=await proxied(`https://joyreactor.cc/tag/${enc(tag)}`);
-     const doc=new DOMParser().parseFromString(html,"text/html");
+     const rssUrl=`https://joyreactor.cc/rss/${enc(tag)}`;
+     const xml=await proxied(rssUrl);
+     const doc=new DOMParser().parseFromString(xml,"text/xml");
      const out=[];
-     doc.querySelectorAll("article.post").forEach(a=>{
-       const img=a.querySelector("img.post__image, img[data-src]");
-       const link=a.querySelector("a.post__title")?.href||a.querySelector("a")?.href;
-       const title=a.querySelector("a.post__title")?.textContent?.trim()||"JoyReactor";
-       if(img?.src||img?.dataset?.src)out.push(normalize(img.src||img.dataset.src,title,link,"JoyReactor",mood));
+     doc.querySelectorAll("item").forEach(it=>{
+       const title=it.querySelector("title")?.textContent||"";
+       const link=it.querySelector("link")?.textContent||"";
+       const desc=it.querySelector("description")?.textContent||"";
+       const imgMatch=desc.match(/<img[^>]+src="([^"]+)"/);
+       if(imgMatch)out.push(normalize(imgMatch[1],title,link,"JoyReactor",mood));
      });
      return out;
    }catch{return[]}
@@ -223,7 +222,7 @@ const SOURCES={
    }catch{return[]}
  },1.2,true,false),
 
- // ============ VK ПУБЛИЧНЫЕ ПАБЛИКИ (без токена) ============
+ // ============ VK ПУБЛИЧНЫЕ ПАБЛИКИ ============
  vk:poolSource("VK — публичные паблики",async mood=>{
    try{
      const group=pick(VK_GROUPS);
@@ -288,7 +287,15 @@ const SOURCES={
    }catch{return[]}
  },1.5,true,false,true),
 
- // ============ PIXABAY (публичный ключ) ============
+ // ============ GIPHY (публичный бета-ключ) ============
+ giphy:poolSource("Giphy — случайные гифки",async()=>{
+   try{
+     const j=await json("https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=25");
+     return (j.data||[]).map(g=>normalize(g.images?.original?.url||g.images?.downsized?.url,g.title||"GIF",g.url||g.bitly_url,"Giphy",false,g.username||"")).filter(Boolean);
+   }catch{return[]}
+ },.6,false,false,false),
+
+ // ============ PIXABAY (публичный ключ не нужен) ============
  pixabay:poolSource("Pixabay — стоковые фото",async mood=>{
    try{
      const q=pick(mood?MOOD:WORDS);
@@ -431,36 +438,6 @@ const SOURCES={
    const j=await json(`https://picsum.photos/v2/list?page=${rnd(1,30)}&limit=100`);
    return j.map(x=>normalize(`https://picsum.photos/id/${x.id}/1800/1200`,x.author,x.url,"Picsum",false,x.author));
  },.3,false,false,false),
-
- // ============ RANDOMFOX ============
- randomfox:poolSource("RandomFox — лисы",async()=>{
-   const j=await json("https://randomfox.ca/floof/");
-   return [normalize(j.image,"Лиса",j.link,"RandomFox")];
- },.2,false,false,false),
-
- // ============ CATAAS ============
- cataas:poolSource("Cataas — коты",async()=>{
-   const j=await json("https://cataas.com/cat?json=true");
-   return [normalize(`https://cataas.com${j.url}`,"Кот",`https://cataas.com${j.url}`,"Cataas")];
- },.2,false,false,false),
-
- // ============ PICCDN ============
- piccdn:poolSource("Piccdn — подборка картинок",async()=>{
-   try{
-     const cat=pick(["nature","city","people","animals","food","art","space"]);
-     const j=await json(`https://api.piccdn.com/random?category=${cat}`);
-     return [normalize(j.url,"Piccdn",j.url,"Piccdn",false,j.author||"")];
-   }catch{return[]}
- },.3,false,false,false),
-
- // ============ NK IMAGES ============
- nkimages:poolSource("NK Images — бесплатные фото",async()=>{
-   try{
-     const q=pick(mood?MOOD:WORDS);
-     const j=await json(`https://nkimages.com/api/public/images?q=${enc(q)}&per_page=50&random=true`);
-     return (j?.images||[]).map(x=>normalize(x.url,x.title||"NK Images",x.page_url||x.url,"NK Images",mood,x.author||""));
-   }catch{return[]}
- },.9,true,false),
 
  // ============ FLICKR через публичные фиды ============
  flickr:poolSource("Flickr — публичные фото",async mood=>{
