@@ -284,18 +284,12 @@ let queue = store.get("queue", []);          // [{url,title,link,source,author,d
 let sentSet = new Set(store.get("sent", [])); // URL'ы, уже отправленные
 let processing = false;
 
+// Подпись: только точка-ссылка на оригинал. Ничего лишнего.
 function buildCaption(it){
   const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const lines=[];
-  if(it.title)lines.push(`<b>${esc(it.title)}</b>`);
-  const meta=[];
-  if(it.source)meta.push(esc(it.source));
-  if(it.author)meta.push(esc(it.author));
-  if(it.date)meta.push(esc(it.date));
-  if(meta.length)lines.push(meta.join(" · "));
-  const link=it.link||it.url;
-  if(link)lines.push(`<a href="${esc(link)}">Оригинал</a>`);
-  return lines.join("\n").slice(0,1024);
+  const link = it.link || it.url;
+  if (!link) return ".";
+  return `<a href="${esc(link)}">.</a>`;
 }
 
 // Отправка одного фото. Пробует 3 способа по очереди:
@@ -397,7 +391,6 @@ async function processQueue(){
       status.textContent = "";
     }catch(e){
       const err = String(e.message||e);
-      // Если явная ошибка размера/формата или много попыток — дропаем
       const fatal = /too (big|large)|wrong file|PHOTO_INVALID|image fetch failed/i.test(err);
       if(item.attempts >= 5 || fatal){
         queue.shift();
@@ -506,7 +499,7 @@ function toggleFav(it){
     favorites.push({...it});
     $("fav").textContent="★";
     showToast("★ В избранное");
-    queueItem(it);           // ← автоматически ставим в очередь на отправку
+    queueItem(it);
   }
   store.set("favorites",favorites.slice(-2000));
   updateBadge();
