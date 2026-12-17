@@ -15,7 +15,7 @@ html,body{margin:0;height:100%;background:#08080a;color:var(--fg);font:14px/1.45
 #veil{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s;background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.82) 100%)}
 #veil:after{content:"";position:absolute;inset:0;opacity:.15;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
 body.mood #veil{opacity:1}body.mood #photo{filter:grayscale(.25) contrast(1.08) brightness(.88) saturate(.8)}
-#status{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--dim);text-align:center;padding:0 22px;max-width:90vw;pointer-events:none}
+#status{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--dim);text-align:center;padding:0 22px;max-width:90vw;pointer-events:none;z-index:4}
 #caption{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));padding:0 18px;text-align:center;text-shadow:0 1px 8px #000;pointer-events:none}
 #caption a{color:var(--fg);text-decoration:underline;text-underline-offset:3px;pointer-events:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #caption span{color:var(--dim);display:block;font-size:12px;margin-top:3px}
@@ -36,16 +36,24 @@ label{display:flex;align-items:center;gap:8px;padding:6px;color:var(--dim);curso
 <div id="panel" hidden></div>
 <div id="bar">
 <button id="prev" title="Назад">←</button><button id="pause">Пауза</button><button id="next" title="Дальше">→</button>
+<button id="fav" title="В избранное">☆</button>
 <select id="interval" title="Интервал"><option value="2500">2,5 сек</option><option value="5000">5 сек</option><option value="10000">10 сек</option><option value="20000">20 сек</option><option value="60000">1 мин</option></select>
-<select id="mode" title="Режим"><option value="all">Всё подряд</option><option value="mix">Смесь</option><option value="mystery">Загадочное</option></select>
+<select id="mode" title="Режим">
+<option value="all">Всё подряд</option>
+<option value="mix">Смесь</option>
+<option value="mystery">Загадочное</option>
+<option value="chaos">Абсолютный хаос</option>
+<option value="stranger">Чужая жизнь</option>
+<option value="favorites">Избранное</option>
+</select>
 <button id="src">Источники</button><button id="full">На весь экран</button>
 </div>
 <script>
 /*
   Случайные фото из открытых публичных API.
-  Reddit, Mastodon и Bluesky — пользовательские публикации; доступность зависит
-  от CORS, лимитов и политики конкретной платформы. Не все сайты разрешают
-  загружать изображения напрямую из браузера.
+  Reddit, Mastodon, Bluesky, Pixelfed, Flickr, Internet Archive, Wikimedia Commons,
+  Openverse, музеи и другие — пользовательские публикации и архивные материалы.
+  Доступность зависит от CORS, лимитов и политики конкретной платформы.
 */
 const $=id=>document.getElementById(id), enc=encodeURIComponent;
 const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
@@ -53,17 +61,22 @@ const pick=a=>a[Math.floor(Math.random()*a.length)];
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){let j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const store={get(k,d){try{let x=localStorage.getItem(k);return x===null?d:JSON.parse(x)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-async function json(url,opts={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),10000);try{const r=await fetch(url,{signal:c.signal,...opts});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
+async function json(url,opts={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),12000);try{const r=await fetch(url,{signal:c.signal,...opts});if(!r.ok)throw Error("HTTP "+r.status);return await r.json()}finally{clearTimeout(t)}}
 function imgURL(u){return typeof u==="string"&&/^https?:\/\//i.test(u)}
-function normalize(url,title,link,source,mood=false){if(!imgURL(url))return null;return{url,title:title||"Без названия",link:imgURL(link)?link:url,source,mood}}
-async function preload(u){return new Promise((ok,no)=>{const im=new Image(),t=setTimeout(()=>{im.src="";no(Error("timeout"))},12000);im.onload=()=>{clearTimeout(t);ok(u)};im.onerror=()=>{clearTimeout(t);no(Error("image"))};im.referrerPolicy="no-referrer";im.src=u})}
-const WORDS=["people","portrait","street","family","room","kitchen","party","holiday","travel","dog","cat","food","desk","bedroom","school","market","train","bus","concert","wedding","birthday","old photo","friends","selfie","garden","shop","rain","snow","night","summer","winter","museum","car","house","window","beach","mountain","village","city","art","drawing","collection","memory","daily life","random"];
-const MOOD=["abandoned","empty room","fog","night street","old building","lonely","liminal","strange room","dark hallway","empty station","mist","shadow","ruins","unknown place","quiet street"];
-const SUBS=["pics","itookapicture","photographs","TheWayWeWere","OldSchoolCool","mildlyinteresting","interestingasfuck","FoundPhotos","AccidentalWesAnderson","streetphotography","phoneography","blurryphotos","itookapicture"];
+function normalize(url,title,link,source,mood=false,author=""){if(!imgURL(url))return null;return{url,title:title||"Без названия",link:imgURL(link)?link:url,source,mood,author:author||""}}
+async function preload(u){return new Promise((ok,no)=>{const im=new Image(),t=setTimeout(()=>{im.src="";no(Error("timeout"))},15000);im.onload=()=>{clearTimeout(t);ok(u)};im.onerror=()=>{clearTimeout(t);no(Error("image"))};im.referrerPolicy="no-referrer";im.src=u})}
+
+const WORDS=["people","portrait","street","family","room","kitchen","party","holiday","travel","dog","cat","food","desk","bedroom","school","market","train","bus","concert","wedding","birthday","old photo","friends","selfie","garden","shop","rain","snow","night","summer","winter","museum","car","house","window","beach","mountain","village","city","art","drawing","collection","memory","daily life","random","commute","home","messy room","pet","cooking","gardening","street art","festival","protest","crowd","office","hospital","church","hangout","chat","screenshot","meme"];
+const MOOD=["abandoned","empty room","fog","night street","old building","lonely","liminal","strange room","dark hallway","empty station","mist","shadow","ruins","unknown place","quiet street","backrooms","uncanny","eerie","forgotten","nostalgic","vintage","old photo","polaroid","film grain","blurry","weird","creepy","surreal"];
+const SUBS=["pics","itookapicture","photographs","TheWayWeWere","OldSchoolCool","mildlyinteresting","interestingasfuck","FoundPhotos","AccidentalWesAnderson","streetphotography","phoneography","blurryphotos","screenshots","softwaregore","techsupportgore","battlestations","desksetup","consolegore","cringe","facepalm","mildlyinfuriating","oddlysatisfying","beamazed","woahdude","nextfuckinglevel","Damnthatsinteresting","CasualConversation"];
 const MASTODON=["mastodon.social","mastodon.online","mastodon.world","mstdn.social","photog.social"];
+const PIXELFED=["pixelfed.social","pixelfed.de","metapixl.com","pixelfed.fr","pixelfed.ca"];
+
 const seen=new Set(store.get("seen",[]));let seenCount=0;
 function mark(k){if(!k)return;seen.add(k);if(++seenCount%15===0)store.set("seen",[...seen].slice(-5000))}
-function poolSource(name,fn,weight=1,mood=false){return{name,weight,mood,enabled:true,fail:0,until:0,cache:[],async get(isMood){if(!this.cache.length){let a=await fn(isMood);this.cache=shuffle((a||[]).filter(Boolean));}if(!this.cache.length)throw Error("Пустая выдача");return this.cache.pop()}}}
+
+function poolSource(name,fn,weight=1,mood=false,stranger=false){return{name,weight,mood,stranger,enabled:true,fail:0,until:0,cache:[],async get(isMood){if(!this.cache.length){let a=await fn(isMood);this.cache=shuffle((a||[]).filter(Boolean));}if(!this.cache.length)throw Error("Пустая выдача");return this.cache.pop()}}}
+
 const SOURCES={
  reddit:poolSource("Reddit — фотографии пользователей",async mood=>{
    const subs=mood?["AbandonedPorn","liminalspace","urbanexploration","TheNightFeeling","itookapicture"]:SUBS;
@@ -71,85 +84,305 @@ const SOURCES={
    const j=await json(`https://www.reddit.com/r/${sub}/${sort}.json?limit=100&t=week`);
    const out=[];
    for(const p of j.data?.children||[]){const d=p.data;if(!d||d.over_18)continue;
-     const add=(u,title)=>{if(imgURL(u)&&!/(v.redd.it|youtube|youtu.be)/i.test(u))out.push(normalize(u,title||d.title,`https://www.reddit.com${d.permalink}`,"Reddit",mood))};
+     const add=(u,title)=>{if(imgURL(u)&&!/(v.redd.it|youtube|youtu.be)/i.test(u))out.push(normalize(u,title||d.title,`https://www.reddit.com${d.permalink}`,"Reddit",mood,d.author))};
      if(d.post_hint==="image"||/\.(jpg|jpeg|png|webp)(\?|$)/i.test(d.url||""))add(d.url_overridden_by_dest||d.url,d.title);
      if(d.preview?.images)for(const im of d.preview.images){let u=im.source?.url?.replaceAll("&amp;","&");add(u,d.title)}
      if(d.gallery_data?.items&&d.media_metadata)for(const g of d.gallery_data.items){const m=d.media_metadata[g.media_id];if(m?.s?.u)add(m.s.u.replaceAll("&amp;","&"),d.title)}
    }return out;
- },2.6,true),
+ },2.6,true,true),
+
  mastodon:poolSource("Mastodon — открытые фотоленты",async mood=>{
    const host=pick(MASTODON),j=await json(`https://${host}/api/v1/timelines/public?only_media=true&limit=40`);
-   const out=[];for(const p of j){for(const a of p.media_attachments||[]){if(a.type==="image")out.push(normalize(a.url||a.preview_url,p.spoiler_text||p.content?.replace(/<[^>]*>/g,"").slice(0,100)||"Публикация Mastodon",p.url,"Mastodon",mood))}}return out;
- },2.2,true),
+   const out=[];for(const p of j){for(const a of p.media_attachments||[]){if(a.type==="image")out.push(normalize(a.url||a.preview_url,p.spoiler_text||p.content?.replace(/<[^>]*>/g,"").slice(0,100)||"Публикация Mastodon",p.url,"Mastodon",mood,p.account?.display_name||p.account?.username))}}return out;
+ },2.2,true,true),
+
  bluesky:poolSource("Bluesky — публичные посты",async mood=>{
-   const q=pick(mood?["night","abandoned","fog","empty","strange"]:["photo","today","my dog","street","family","travel","friends","selfie","my cat","beautiful day","old photo","concert","food","random"]);
+   const q=pick(mood?["night","abandoned","fog","empty","strange"]:["photo","today","my dog","street","family","travel","friends","selfie","my cat","beautiful day","old photo","concert","food","random","daily life","walk"]);
    const j=await json(`https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${enc(q)}&limit=100&sort=latest`);
-   const out=[];for(const p of j.posts||[]){const imgs=p.embed?.images||p.embed?.media?.images||[];for(const im of imgs){const ref=im.image?.ref?.$link;if(ref){const u=`https://cdn.bsky.app/img/feed_fullsize/plain/${p.author.did}/${ref}@jpeg`;out.push(normalize(u,im.alt||p.record?.text?.slice(0,100),`https://bsky.app/profile/${p.author.handle}/post/${p.uri.split("/").pop()}`,"Bluesky",mood))}}}return out;
- },1.8,true),
+   const out=[];for(const p of j.posts||[]){const imgs=p.embed?.images||p.embed?.media?.images||[];for(const im of imgs){const ref=im.image?.ref?.$link;if(ref){const u=`https://cdn.bsky.app/img/feed_fullsize/plain/${p.author.did}/${ref}@jpeg`;out.push(normalize(u,im.alt||p.record?.text?.slice(0,100),`https://bsky.app/profile/${p.author.handle}/post/${p.uri.split("/").pop()}`,"Bluesky",mood,p.author.displayName||p.author.handle))}}}return out;
+ },1.8,true,true),
+
+ pixelfed:poolSource("Pixelfed — открытые фото",async mood=>{
+   const host=pick(PIXELFED);
+   try{
+     const j=await json(`https://${host}/api/v1/timelines/public?only_media=true&limit=40`);
+     const out=[];
+     for(const p of j){
+       for(const a of p.media_attachments||[]){
+         if(a.type==="image")out.push(normalize(a.url||a.preview_url,p.spoiler_text||p.content?.replace(/<[^>]*>/g,"").slice(0,100)||"Pixelfed",p.url,"Pixelfed",mood,p.account?.display_name||p.account?.username));
+       }
+     }
+     return out;
+   }catch{return[]}
+ },1.3,true,true),
+
+ flickr:poolSource("Flickr — публичные фото",async mood=>{
+   const tags=mood?pick(["night","abandoned","fog","street","old","vintage","liminal","empty"]):pick(["daily life","family","friends","selfie","travel","food","dog","cat","random","home","walk"]);
+   const url=`https://api.flickr.com/services/feeds/photos_public.gne?format=json&nojsoncallback=1&tags=${enc(tags)}&tagmode=any`;
+   const j=await json(url);
+   return (j.items||[]).map(item=>normalize(item.media?.m,item.title,item.link,"Flickr",mood,item.author)).filter(Boolean);
+ },2.0,true,true),
+
  openverse:poolSource("Openverse — открытые изображения",async mood=>{
    const q=pick(mood?MOOD:WORDS),j=await json(`https://api.openverse.org/v1/images/?q=${enc(q)}&page_size=50&page=${rnd(1,8)}&license_type=commercial,modification`);
-   return(j.results||[]).map(x=>normalize(x.url||x.thumbnail,x.title,x.foreign_landing_url,"Openverse",mood));
- },1.5,true),
+   return(j.results||[]).map(x=>normalize(x.url||x.thumbnail,x.title,x.foreign_landing_url,"Openverse",mood,x.creator));
+ },1.5,true,false),
+
  commons:poolSource("Wikimedia Commons — случайные файлы",async mood=>{
    const q=pick(mood?MOOD:WORDS);
    const url=`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc(q+" filetype:bitmap")}&gsrlimit=40&prop=imageinfo&iiprop=url&iiurlwidth=1600&format=json&origin=*`;
    const j=await json(url);return Object.values(j.query?.pages||{}).map(p=>normalize(p.imageinfo?.[0]?.thumburl||p.imageinfo?.[0]?.url,p.title,`https://commons.wikimedia.org/wiki/${enc(p.title)}`,"Wikimedia",mood));
- },1.2,true),
+ },1.2,true,false),
+
+ commonsScreenshots:poolSource("Wikimedia Commons — скриншоты",async mood=>{
+   const url=`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc("screenshot filetype:bitmap")}&gsrlimit=40&prop=imageinfo&iiprop=url&iiurlwidth=1600&format=json&origin=*`;
+   const j=await json(url);return Object.values(j.query?.pages||{}).map(p=>normalize(p.imageinfo?.[0]?.thumburl||p.imageinfo?.[0]?.url,p.title,`https://commons.wikimedia.org/wiki/${enc(p.title)}`,"Wikimedia Screenshots",mood));
+ },1.0,true,false),
+
+ internetArchive:poolSource("Internet Archive — архивные фото",async mood=>{
+   const collections="opensource_image,flickr,usgovernment,smithsonian,prelinger,metropolitanmuseum";
+   const dateFilter=mood?"AND date:[1900-01-01 TO 2020-12-31]":"";
+   const q=`mediatype:image AND collection:(${collections}) ${dateFilter}`;
+   const url=`https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=date&rows=50&page=${rnd(1,5)}&output=json`;
+   const j=await json(url);
+   return (j.response?.docs||[]).map(doc=>{
+     const imgUrl=`https://archive.org/services/img/${doc.identifier}`;
+     return normalize(imgUrl,doc.title||"Internet Archive",`https://archive.org/details/${doc.identifier}`,"Internet Archive",mood,doc.creator);
+   }).filter(Boolean);
+ },1.5,true,false),
+
+ internetArchiveOld:poolSource("Internet Archive — старые цифровые снимки",async mood=>{
+   const q="mediatype:image AND collection:(flickr,opensource_image) AND date:[1990-01-01 TO 2015-12-31]";
+   const url=`https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=date&rows=40&page=${rnd(1,6)}&output=json`;
+   const j=await json(url);
+   return (j.response?.docs||[]).map(doc=>{
+     const imgUrl=`https://archive.org/services/img/${doc.identifier}`;
+     return normalize(imgUrl,doc.title||"Архивный снимок",`https://archive.org/details/${doc.identifier}`,"Internet Archive (old)",mood,doc.creator);
+   }).filter(Boolean);
+ },1.2,true,false),
+
  loc:poolSource("Библиотека Конгресса — архивные фото",async mood=>{
    const q=pick(mood?MOOD:WORDS),j=await json(`https://www.loc.gov/photos/?q=${enc(q)}&fo=json&c=40&sp=${rnd(1,10)}`);
    return(j.results||[]).map(x=>normalize(x.image_url?.at(-1),x.title,x.url,"Library of Congress",mood));
- },1.1,true),
+ },1.1,true,false),
+
  met:poolSource("Метрополитен-музей",async mood=>{
    const q=pick(mood?MOOD:WORDS),s=await json(`https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&isPublicDomain=true&q=${enc(q)}`);
    const ids=shuffle(s.objectIDs||[]).slice(0,25),out=[];
-   for(const id of ids.slice(0,12)){try{const o=await json(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`);if(o.primaryImage)out.push(normalize(o.primaryImage,o.title,o.objectURL,"Met Museum",mood))}catch{}}
+   for(const id of ids.slice(0,12)){try{const o=await json(`https://collectionapi.metmuseum.org/public/collection/v1/objects/${id}`);if(o.primaryImage)out.push(normalize(o.primaryImage,o.title,o.objectURL,"Met Museum",mood,o.artistDisplayName))}catch{}}
    return out;
- },.45,true),
+ },.45,true,false),
+
  artic:poolSource("Art Institute of Chicago",async mood=>{
    const q=pick(mood?MOOD:WORDS),j=await json(`https://api.artic.edu/api/v1/artworks/search?q=${enc(q)}&fields=id,title,image_id,artist_title&limit=50`);
-   return(j.data||[]).filter(x=>x.image_id).map(x=>normalize(`https://www.artic.edu/iiif/2/${x.image_id}/full/1200,/0/default.jpg`,[x.title,x.artist_title].filter(Boolean).join(" — "),`https://www.artic.edu/artworks/${x.id}`,"Art Institute of Chicago",mood));
- },.45,true),
+   return(j.data||[]).filter(x=>x.image_id).map(x=>normalize(`https://www.artic.edu/iiif/2/${x.image_id}/full/1200,/0/default.jpg`,[x.title,x.artist_title].filter(Boolean).join(" — "),`https://www.artic.edu/artworks/${x.id}`,"Art Institute of Chicago",mood,x.artist_title));
+ },.45,true,false),
+
  nasa:poolSource("NASA — космос",async()=>{
    const q=pick(["nebula","galaxy","earth","mars","moon","aurora","saturn","comet","space"]);const j=await json(`https://images-api.nasa.gov/search?q=${q}&media_type=image&page=${rnd(1,8)}`);
    return(j.collection?.items||[]).flatMap(x=>x.links?.[0]?.href?[normalize(x.links[0].href,x.data?.[0]?.title,"https://images.nasa.gov/","NASA")]:[]);
- },.6,false),
+ },.6,false,false),
+
  inat:poolSource("iNaturalist — наблюдения людей",async()=>{
    const j=await json("https://api.inaturalist.org/v1/observations?photos=true&quality_grade=research&per_page=50&order_by=random");
-   return(j.results||[]).flatMap(x=>(x.photos||[]).slice(0,1).map(p=>normalize(p.url?.replace("square","large"),x.taxon?.preferred_common_name||"Наблюдение природы",x.uri,"iNaturalist")));
- },1,false),
+   return(j.results||[]).flatMap(x=>(x.photos||[]).slice(0,1).map(p=>normalize(p.url?.replace("square","large"),x.taxon?.preferred_common_name||"Наблюдение природы",x.uri,"iNaturalist",false,x.user?.login)));
+ },1,false,true),
+
  picsum:poolSource("Picsum — случайные снимки",async()=>{
    const j=await json(`https://picsum.photos/v2/list?page=${rnd(1,30)}&limit=100`);
-   return j.map(x=>normalize(`https://picsum.photos/id/${x.id}/1800/1200`,x.author,x.url,"Picsum"));
- },.3,false),
- cat:poolSource("Кошки",async()=>{const j=await json("https://api.thecatapi.com/v1/images/search?limit=20");return j.map(x=>normalize(x.url,"Кошка",x.url,"The Cat API"))},.15,false),
- dog:poolSource("Собаки",async()=>{const j=await json("https://dog.ceo/api/breeds/image/random/20");return(j.message||[]).map(x=>normalize(x,"Собака",x,"Dog CEO"))},.15,false)
+   return j.map(x=>normalize(`https://picsum.photos/id/${x.id}/1800/1200`,x.author,x.url,"Picsum",false,x.author));
+ },.3,false,false),
+
+ cat:poolSource("Кошки",async()=>{const j=await json("https://api.thecatapi.com/v1/images/search?limit=20");return j.map(x=>normalize(x.url,"Кошка",x.url,"The Cat API"))},.15,false,false),
+ dog:poolSource("Собаки",async()=>{const j=await json("https://dog.ceo/api/breeds/image/random/20");return(j.message||[]).map(x=>normalize(x,"Собака",x,"Dog CEO"))},.15,false,false)
 };
-const saved=store.get("sources",{});for(const[k,s]of Object.entries(SOURCES))if(k in saved)s.enabled=!!saved[k];
-let mode=store.get("mode","mix");if(!["all","mix","mystery"].includes(mode))mode="mix";
-let last=null,history=[],pos=-1,paused=false,timer=null,busy=false,buffer=[],fillCount=0,waiters=[];
-function candidates(){let enabled=Object.values(SOURCES).filter(s=>s.enabled&&Date.now()>=s.until);let mood=mode==="mystery"||(mode==="mix"&&Math.random()<.42);let list=mood?enabled.filter(s=>s.mood):enabled;if(!list.length&&mode==="mix"){mood=false;list=enabled}return{list,mood}}
+
+// ---- Избранное ----
+let favorites = store.get("favorites", []);
+const favoritesSource = {
+  name: "Избранное", weight: 1, mood: false, stranger: false, enabled: true, fail: 0, until: 0, cache: [],
+  async get() {
+    if (!favorites.length) throw Error("Нет избранных");
+    return { ...pick(favorites) };
+  }
+};
+
+// ---- Восстановление настроек ----
+const saved = store.get("sources", {});
+for (const [k, s] of Object.entries(SOURCES)) if (k in saved) s.enabled = !!saved[k];
+let mode = store.get("mode", "mix");
+if (!["all","mix","mystery","chaos","stranger","favorites"].includes(mode)) mode = "mix";
+
+let last = null, history = [], pos = -1, paused = false, timer = null, busy = false, buffer = [], fillCount = 0, waiters = [];
+let currentItem = null;
+
+// ---- Выбор источников и режимов ----
+function candidates() {
+  if (mode === "favorites") return { list: [favoritesSource], mood: false };
+  let enabled = Object.values(SOURCES).filter(s => s.enabled && Date.now() >= s.until);
+  if (!enabled.length) return { list: [], mood: false };
+  if (mode === "chaos") {
+    return { list: enabled, mood: Math.random() < 0.5 };
+  }
+  if (mode === "stranger") {
+    let list = enabled.filter(s => s.stranger);
+    if (!list.length) list = enabled;
+    return { list, mood: false };
+  }
+  let mood = mode === "mystery" || (mode === "mix" && Math.random() < 0.42);
+  let list = mood ? enabled.filter(s => s.mood) : enabled;
+  if (!list.length && mode === "mix") { mood = false; list = enabled; }
+  return { list, mood };
+}
 function weighted(list){let total=list.reduce((n,s)=>n+s.weight*(s===last?.12:1),0),r=Math.random()*total;for(const s of list)if((r-=s.weight*(s===last?.12:1))<0)return s;return list[0]}
-async function loadOne(){for(let n=0;n<35;n++){const{list,mood}=candidates();if(!list.length){await sleep(800);continue}const s=weighted(list);try{const items=await s.get(mood);const it=items;if(!it)continue;const key=it.url;if(seen.has(key)||seen.has(it.link))continue;mark(key);mark(it.link);await preload(key);s.fail=0;last=s;return it}catch(e){s.fail++;if(s.fail>=3){s.until=Date.now()+120000;s.fail=0}}}throw Error("Не удалось получить фото")}
+
+async function loadOne() {
+  if (mode === "favorites") {
+    if (!favorites.length) throw Error("Нет избранных");
+    return { ...pick(favorites) };
+  }
+  for (let n = 0; n < 35; n++) {
+    const { list, mood } = candidates();
+    if (!list.length) { await sleep(800); continue; }
+    const s = weighted(list);
+    try {
+      const it = await s.get(mood);
+      if (!it) continue;
+      const key = it.url;
+      if (mode !== "chaos" && (seen.has(key) || seen.has(it.link))) continue;
+      mark(key); mark(it.link);
+      await preload(key);
+      s.fail = 0; last = s; return it;
+    } catch (e) {
+      s.fail++;
+      if (s.fail >= 3) { s.until = Date.now() + 120000; s.fail = 0; }
+    }
+  }
+  throw Error("Не удалось получить фото");
+}
+
 function refill(){while(buffer.length+fillCount<3){fillCount++;loadOne().then(it=>{if(waiters.length)waiters.shift()(it);else buffer.push(it)}).catch(()=>{}).finally(()=>{fillCount--;setTimeout(refill,250)})}}
 function take(){if(buffer.length)return Promise.resolve(buffer.shift());return new Promise((resolve,reject)=>{let t=setTimeout(()=>reject(Error("timeout")),30000);waiters.push(x=>{clearTimeout(t);resolve(x)})})}
+
 const photo=$("photo"),status=$("status"),cap=$("caption"),panel=$("panel");
-function show(it,dir=1){photo.style.opacity=0;photo.style.transform=`translateX(${-dir*28}px)`;setTimeout(()=>{document.body.classList.toggle("mood",!!it.mood);photo.src=it.url;status.textContent="";cap.replaceChildren();let a=document.createElement("a");a.href=it.link||it.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=it.title||"Без названия";let s=document.createElement("span");s.textContent=it.source;cap.append(a,s);requestAnimationFrame(()=>{photo.style.transform="none";photo.style.opacity=1})},180)}
+
+function isFav(url){return favorites.some(f=>f.url===url)}
+function toggleFav(it){
+  if(!it)return;
+  const idx=favorites.findIndex(f=>f.url===it.url);
+  if(idx>=0){favorites.splice(idx,1);$("fav").textContent="☆"}
+  else{favorites.push({...it});$("fav").textContent="★"}
+  store.set("favorites",favorites);
+  if(mode==="favorites"){buffer=[];refill()}
+}
+
+function show(it,dir=1){
+  if(!it)return;
+  currentItem=it;
+  photo.style.opacity=0;
+  photo.style.transform=`translateX(${-dir*28}px)`;
+  setTimeout(()=>{
+    document.body.classList.toggle("mood",!!it.mood);
+    photo.src=it.url;
+    status.textContent="";
+    cap.replaceChildren();
+    let a=document.createElement("a");
+    a.href=it.link||it.url;
+    a.target="_blank";
+    a.rel="noopener noreferrer";
+    a.textContent=it.title||"Без названия";
+    let s=document.createElement("span");
+    s.textContent=it.source+(it.author?" · "+it.author:"");
+    cap.append(a,s);
+    $("fav").textContent=isFav(it.url)?"★":"☆";
+    // Секретные находки
+    if(Math.random()<0.004){
+      const msg="✨ Секретная находка: "+(it.author?"автор "+it.author:"неизвестный автор");
+      status.textContent=msg;
+      setTimeout(()=>{if(status.textContent===msg)status.textContent=""},1800);
+    }
+    requestAnimationFrame(()=>{photo.style.transform="none";photo.style.opacity=1});
+  },180);
+}
 photo.onerror=()=>{if(!busy)go(1)};
-async function go(dir){if(busy)return;clearTimeout(timer);if(dir<0){if(pos>0)show(history[--pos],-1)}else if(pos<history.length-1){show(history[++pos],1)}else{busy=true;status.textContent="Ищу что-нибудь неожиданное…";try{const it=await take();history.push(it);if(history.length>400)history.shift();pos=history.length-1;show(it,1)}catch{status.textContent="Источники временно не отвечают. Пробую снова…"}finally{busy=false}refill()}schedule()}
+
+async function go(dir){
+  if(busy)return;
+  clearTimeout(timer);
+  if(dir<0){if(pos>0)show(history[--pos],-1)}
+  else if(pos<history.length-1){show(history[++pos],1)}
+  else{
+    busy=true;
+    status.textContent="Ищу что-нибудь неожиданное…";
+    try{
+      const it=await take();
+      history.push(it);
+      if(history.length>400)history.shift();
+      pos=history.length-1;
+      show(it,1);
+    }catch{
+      status.textContent="Источники временно не отвечают. Пробую снова…";
+    }finally{
+      busy=false;
+    }
+    refill();
+  }
+  schedule();
+}
 function schedule(){clearTimeout(timer);if(!paused)timer=setTimeout(()=>go(1),+$("interval").value)}
 function pause(){paused=!paused;$("pause").textContent=paused?"Продолжить":"Пауза";schedule()}
-$("next").onclick=()=>go(1);$("prev").onclick=()=>go(-1);$("pause").onclick=pause;
-$("interval").value=store.get("interval","5000");$("interval").onchange=()=>{store.set("interval",$("interval").value);schedule()};
-$("mode").value=mode;$("mode").onchange=()=>{mode=$("mode").value;store.set("mode",mode);buffer=[];refill()};
+
+$("next").onclick=()=>go(1);
+$("prev").onclick=()=>go(-1);
+$("pause").onclick=pause;
+$("fav").onclick=()=>toggleFav(currentItem);
+$("interval").value=store.get("interval","5000");
+$("interval").onchange=()=>{store.set("interval",$("interval").value);schedule()};
+$("mode").value=mode;
+$("mode").onchange=()=>{mode=$("mode").value;store.set("mode",mode);buffer=[];refill()};
 $("full").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+
 function saveSources(){const x={};for(const[k,s]of Object.entries(SOURCES))x[k]=s.enabled;store.set("sources",x)}
-const head=document.createElement("div");head.className="head";const all=document.createElement("button"),none=document.createElement("button"),desc=document.createElement("span");all.textContent="Все источники";none.textContent="Выключить все";desc.textContent="Пользовательские ленты могут временно ограничивать запросы.";all.onclick=()=>{Object.values(SOURCES).forEach(s=>s.enabled=true);renderSources()};none.onclick=()=>{Object.values(SOURCES).forEach(s=>s.enabled=false);renderSources()};head.append(all,none,desc);panel.append(head);const checks={};
+const head=document.createElement("div");head.className="head";
+const all=document.createElement("button"),none=document.createElement("button"),desc=document.createElement("span");
+all.textContent="Все источники";none.textContent="Выключить все";
+desc.textContent="Пользовательские ленты могут временно ограничивать запросы.";
+all.onclick=()=>{Object.values(SOURCES).forEach(s=>s.enabled=true);renderSources()};
+none.onclick=()=>{Object.values(SOURCES).forEach(s=>s.enabled=false);renderSources()};
+head.append(all,none,desc);panel.append(head);
+const checks={};
 function renderSources(){for(const[k,s]of Object.entries(SOURCES)){checks[k].checked=s.enabled}saveSources();buffer=[];refill()}
-for(const[k,s]of Object.entries(SOURCES)){const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=s.enabled;c.onchange=()=>{s.enabled=c.checked;saveSources();buffer=[];refill()};checks[k]=c;l.append(c,s.name);panel.append(l)}
+for(const[k,s]of Object.entries(SOURCES)){
+  const l=document.createElement("label"),c=document.createElement("input");
+  c.type="checkbox";c.checked=s.enabled;
+  c.onchange=()=>{s.enabled=c.checked;saveSources();buffer=[];refill()};
+  checks[k]=c;l.append(c,s.name);panel.append(l);
+}
 $("src").onclick=()=>{panel.hidden=!panel.hidden;wake()};
-let idleT;function wake(){document.body.classList.remove("idle");clearTimeout(idleT);idleT=setTimeout(()=>{if(panel.hidden)document.body.classList.add("idle")},5000)}
-let sx=0,sy=0;const stage=$("stage");stage.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});stage.addEventListener("touchend",e=>{let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.25)go(dx<0?1:-1);else if(Math.abs(dx)<10&&Math.abs(dy)<10){if(document.body.classList.contains("idle"))wake();else{panel.hidden=true;document.body.classList.add("idle")}}},{passive:true});
-addEventListener("keydown",e=>{if(e.target.tagName==="SELECT")return;if(e.code==="Space"){e.preventDefault();pause()}else if(e.code==="ArrowRight")go(1);else if(e.code==="ArrowLeft")go(-1);else if(e.code==="KeyF")$("full").click();wake()});
-addEventListener("mousemove",wake);wake();refill();go(1);
+
+let idleT;
+function wake(){document.body.classList.remove("idle");clearTimeout(idleT);idleT=setTimeout(()=>{if(panel.hidden)document.body.classList.add("idle")},5000)}
+
+let sx=0,sy=0;const stage=$("stage");
+stage.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+stage.addEventListener("touchend",e=>{
+  let dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.25)go(dx<0?1:-1);
+  else if(Math.abs(dx)<10&&Math.abs(dy)<10){
+    if(document.body.classList.contains("idle"))wake();
+    else{panel.hidden=true;document.body.classList.add("idle")}
+  }
+},{passive:true});
+
+addEventListener("keydown",e=>{
+  if(e.target.tagName==="SELECT")return;
+  if(e.code==="Space"){e.preventDefault();pause()}
+  else if(e.code==="ArrowRight")go(1);
+  else if(e.code==="ArrowLeft")go(-1);
+  else if(e.code==="KeyF")$("full").click();
+  wake();
+});
+addEventListener("mousemove",wake);
+wake();refill();go(1);
 </script>
 </body></html>
