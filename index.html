@@ -43,7 +43,7 @@ label .hl{width:14px;text-align:center;font-size:11px}
 <body>
 <div id="stage"><img id="photo" alt="" referrerpolicy="no-referrer" draggable="false"></div>
 <div id="veil"></div><div id="status" aria-live="polite"></div><div id="caption"></div>
-<div id="hint">Свайп/драг · тап — скрыть · S — ★ в Telegram · I — инфо · F — фуллскрин · v5</div>
+<div id="hint">Свайп/драг · тап — скрыть · S — ★ в Telegram · I — инфо · F — фуллскрин · v6</div>
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <div id="bar">
@@ -67,7 +67,7 @@ label .hl{width:14px;text-align:center;font-size:11px}
 <button id="src">Источники</button><button id="full">На весь экран</button>
 </div>
 <script>
-const VERSION = "v5";
+const VERSION = "v6";
 
 const $ = id => document.getElementById(id), enc = encodeURIComponent;
 const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
@@ -418,9 +418,87 @@ const SOURCES = {
    rss(pick(mood ? ["https://joyreactor.cc/rss/tag/"+enc("мистика")] : ["https://joyreactor.cc/rss/tag/"+enc("мемы"),"https://joyreactor.cc/rss/tag/"+enc("картинки"),"https://joyreactor.cc/rss"]), mood, "JoyReactor"), 1.5, true, true)
 };
 
+
+// ========== СЫРОЙ ИНТЕРНЕТ (v6) ==========
+const flickrAuthor = a => (a||"").replace(/^nobody@flickr\.com \("?|"?\)$/g,"");
+SOURCES.flickrRaw = poolSource("Flickr — свежие загрузки без отбора", async () => {
+  const tags = ["snapshot","untitled","iphone","everyday","scan","slide","kodak","candid","home","family","img","dsc","holiday","birthday","school","street","nofilter"];
+  const q = Math.random()<0.5 ? "" : `&tags=${enc(pick(tags))}&tagmode=any`;
+  const j = await jsonp(`https://api.flickr.com/services/feeds/photos_public.gne?format=json${q}`, 7000);
+  const out = (j?.items||[]).map(i => normalize(i.media?.m?.replace(/_m\.jpg$/,"_b.jpg"), i.title||"", i.link||"", "Flickr (сырое)", false, flickrAuthor(i.author)));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 3.5, false, true);
+
+SOURCES.jetstream = poolSource("Bluesky — прямой эфир", () => new Promise((resolve, reject) => {
+  const out = []; let ws, ended = false;
+  const finish = () => { if(ended) return; ended = true; clearTimeout(t); try{ws.close()}catch{} out.length ? resolve(out) : reject(Error("jetstream empty")); };
+  const t = setTimeout(finish, 7000);
+  try{ ws = new WebSocket("wss://jetstream2.us-east.bsky.network/subscribe?wantedCollections=app.bsky.feed.post"); }
+  catch(e){ clearTimeout(t); return reject(e); }
+  ws.onmessage = ev => {
+    try{
+      const m = JSON.parse(ev.data), r = m.commit?.record;
+      if(m.kind!=="commit" || m.commit.operation!=="create" || !r) return;
+      const imgs = r.embed?.images || r.embed?.media?.images;
+      if(!imgs || (r.labels?.values||[]).length) return;
+      for(const im of imgs){
+        const cid = im.image?.ref?.$link;
+        if(cid) out.push(normalize(`https://cdn.bsky.app/img/feed_fullsize/plain/${m.did}/${cid}@jpeg`, im.alt || (r.text||"").slice(0,100) || "Пост без подписи", `https://bsky.app/profile/${m.did}/post/${m.commit.rkey}`, "Bluesky live", false, "", (r.createdAt||"").slice(0,10)));
+      }
+      if(out.length >= 12) finish();
+    } catch {}
+  };
+  ws.onerror = finish;
+  ws.onclose = finish;
+}), 3.0, true, true);
+
+const RAWQ = ["IMG_","DSC_","DSCN","photo 2019","scan","unidentified","anonymous photograph","snapshot","family album","postcard","amateur photograph","untitled","wedding photo","school class photo","kitchen","backyard"];
+SOURCES.commonsRaw = poolSource("Wikimedia — неотобранное", async () => {
+  const j = await fetchJSON(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc(pick(RAWQ)+" filetype:bitmap")}&gsrlimit=40&gsroffset=${rnd(0,400)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=1600&format=json&origin=*`, 8000);
+  return Object.values(j.query?.pages || {}).map(p => cmItem(p, "Wikimedia (неотобранное)", false));
+}, 2.5, false, true);
+
+SOURCES.iaWeird = poolSource("Internet Archive — странное и любительское", async mood => {
+  const subj = pick(["snapshot","amateur","slide","postcard","family","ephemera","advertisement","label","scrapbook","school","wedding","vacation","kodachrome"]);
+  const q = `mediatype:image AND (${subj})`;
+  const j = await tryJSON(`https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=date&rows=40&page=${rnd(1,30)}&output=json`, 9000);
+  return (j.response?.docs || []).map(d => normalize(`https://archive.org/services/img/${d.identifier}`, d.title || "Без названия", `https://archive.org/details/${d.identifier}`, "Internet Archive", mood, d.creator, d.date));
+}, 2.0, true, true, true);
+
+const PV_CITIES = [[55.75,37.62],[59.94,30.31],[55.79,49.12],[55.03,82.92],[56.84,60.61],[56.33,44.0],[53.2,50.15],[47.22,39.72],[43.12,131.89],[54.71,20.51],[51.67,39.18],[54.99,73.37],[56.01,92.87],[48.71,44.51]];
+SOURCES.pastvu = poolSource("PastVu — старые фото России", async () => {
+  const [la,lo] = pick(PV_CITIES);
+  const params = enc(JSON.stringify({geo:[la+(Math.random()-.5)*.2, lo+(Math.random()-.5)*.3], limit:30, distance:15000}));
+  const j = await tryJSON(`https://pastvu.com/api2?method=photo.giveNearestPhotos&params=${params}`, 9000);
+  return (j?.result?.photos || []).filter(p => p.file).map(p => normalize(`https://pastvu.com/_p/a/${p.file}`, p.title || "PastVu", `https://pastvu.com/p/${p.cid}`, "PastVu", false, "", p.year || ""));
+}, 2.0, false, true, true);
+
+const MTAGS = ["dailylife","mylife","today","food","garden","walk","home","cat","mood","random","photodump","sketch","art","analog","snapshot"];
+SOURCES.mastodon = poolSource("Mastodon", async mood => {
+  const host = pick(MASTODON);
+  const urls = [`https://${host}/api/v1/timelines/public?only_media=true&limit=40`, `https://${host}/api/v1/timelines/tag/${enc(mood ? pick(["abandoned","nightphotography","filmphotography"]) : pick(MTAGS))}?only_media=true&limit=40`];
+  if(Math.random()<0.5) urls.reverse();
+  let j;
+  for(const u of urls){ try{ j = await fetchJSON(u, 7000); if(j?.length) break; } catch {} }
+  if(!j?.length) throw Error("mastodon empty");
+  const out = [];
+  for(const p of j){
+    if(p.sensitive) continue;
+    for(const a of p.media_attachments || []){
+      if(a.type==="image") out.push(normalize(a.url || a.preview_url, p.spoiler_text || (p.content||"").replace(/<[^>]*>/g,"").slice(0,100) || "Mastodon", p.url, "Mastodon", mood, p.account?.display_name || p.account?.username));
+    }
+  }
+  return out;
+}, 2.5, true, true);
+
+// глянец — почти до нуля, сырое — вверх
+const WEIGHTS = {picsum:.05, nasa:.1, cleveland:.15, artic:.15, met:.1, smithsonian:.3, europeana:.5, inat:.05, commonsCat:.3, commons:1.0, commonsRandom:2.0, flickr:2.5, openverse:1.0};
+for(const [k,w] of Object.entries(WEIGHTS)) if(SOURCES[k]) SOURCES[k].weight = w;
+
 // ========== DEFAULT SOURCES ==========
-const DEFAULT_ON = ["flickr","commonsRandom","commons","commonsCat","cleveland","artic","met","europeana","nasa","mastodon","bluesky","openverse","smithsonian","picsum","inat"];
-const SOURCE_VERSION = "v5-reliable";
+const DEFAULT_ON = ["flickr","flickrRaw","jetstream","commonsRandom","commonsRaw","commons","iaWeird","pastvu","mastodon","bluesky","openverse","europeana","smithsonian","cleveland","artic","met","nasa","picsum","inat","commonsCat"];
+const SOURCE_VERSION = "v6-raw";
 if(store.get("sourcesVersion","") !== SOURCE_VERSION){
   for(const [k,s] of Object.entries(SOURCES)) s.enabled = DEFAULT_ON.includes(k);
   const x = {}; for(const [k,s] of Object.entries(SOURCES)) x[k] = s.enabled;
@@ -743,7 +821,8 @@ function show(it, dir=1){
     a.rel = "noopener noreferrer";
     a.textContent = it.title || "Без названия";
     const s = document.createElement("span");
-    s.textContent = it.source + (it.author?" · "+it.author:"") + (it.date?" · "+it.date:"");
+    let fn = ""; try{ fn = decodeURIComponent(it.url.split("?")[0].split("/").pop()).slice(0,36); }catch{}
+    s.textContent = it.source + (it.author?" · "+it.author:"") + (it.date?" · "+it.date:"") + (fn && /\.(jpe?g|png|webp)$/i.test(fn)?" · "+fn:"");
     cap.append(a, s);
     updateBadge();
   }, 150);
