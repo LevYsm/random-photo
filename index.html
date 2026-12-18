@@ -7,67 +7,98 @@
 <meta name="theme-color" content="#08080a">
 <title>Случайные фото — интернет без границ</title>
 <style>
-:root{--fg:#f2efe9;--dim:rgba(242,239,233,.62);--bar:rgba(12,12,14,.82)}
+:root{--fg:#f4f1ec;--dim:rgba(244,241,236,.6);--glass:rgba(18,18,22,.74);--line:rgba(255,255,255,.1);--accent:#ffcf6b}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:#08080a;color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:#08080a;color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none}
 #stage{position:fixed;inset:0;display:grid;place-items:center;touch-action:pan-y pinch-zoom}
 #photo{max-width:100vw;max-height:100vh;max-height:100dvh;object-fit:contain;opacity:0;user-select:none;-webkit-user-drag:none;transition:opacity .25s,transform .25s}
 #veil{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity 1s;background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.82) 100%)}
 body.mood #veil{opacity:1}body.mood #photo{filter:grayscale(.25) contrast(1.08) brightness(.88) saturate(.8)}
+#scrim{position:fixed;left:0;right:0;bottom:0;height:44vh;pointer-events:none;z-index:3;background:linear-gradient(transparent,rgba(0,0,0,.7));transition:opacity .3s}
 #status{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:var(--dim);text-align:center;padding:0 22px;max-width:90vw;pointer-events:none;z-index:4}
-#caption{position:fixed;left:0;right:0;bottom:calc(76px + env(safe-area-inset-bottom));padding:0 18px;text-align:center;text-shadow:0 1px 8px #000;pointer-events:none;z-index:5}
-#caption a{color:var(--fg);text-decoration:underline;text-underline-offset:3px;pointer-events:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#caption span{color:var(--dim);display:block;font-size:12px;margin-top:3px}
-#bar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:calc(100vw - 16px);padding:8px 9px;border-radius:13px;background:var(--bar);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);z-index:5}
-#panel{position:fixed;z-index:6;left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(660px,calc(100vw - 16px));max-height:62vh;overflow:auto;padding:10px;border-radius:13px;background:var(--bar);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px}
-#panel[hidden]{display:none}#panel .head{grid-column:1/-1;display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding-bottom:7px;color:var(--dim)}
-body.idle #bar,body.idle #caption{opacity:0;pointer-events:none}body.idle{cursor:none}
-button,select{font:inherit;color:var(--fg);background:rgba(255,255,255,.11);border:0;border-radius:8px;padding:8px 12px;cursor:pointer}
-button:hover,select:hover{background:rgba(255,255,255,.2)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#top{position:fixed;top:calc(10px + env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:center;z-index:6;pointer-events:none;transition:opacity .3s}
+#topPill{pointer-events:auto;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:999px;padding:7px 15px;font-size:13px}
+#caption{position:fixed;left:0;right:0;bottom:calc(92px + env(safe-area-inset-bottom));padding:0 22px;text-align:center;text-shadow:0 1px 8px #000;pointer-events:none;z-index:5;transition:opacity .3s}
+#caption a{color:var(--fg);font-size:16px;text-decoration:none;pointer-events:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#caption span{color:var(--dim);display:block;font-size:12px;margin-top:4px}
+#bar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px;border-radius:999px;background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);z-index:5;transition:opacity .3s}
+.rb{min-width:48px;height:48px;border-radius:24px;padding:0 14px;font-size:20px;display:grid;place-items:center}
+.rb.big{min-width:58px;height:58px;border-radius:29px;background:var(--accent);color:#1a1405;font-size:22px}
+.rb.big:hover{background:#ffd988}
+#fav.on{color:var(--accent)}
+body.idle #bar,body.idle #caption,body.idle #top,body.idle #scrim{opacity:0;pointer-events:none}body.idle{cursor:none}
+button,select{font:inherit;color:var(--fg);background:rgba(255,255,255,.11);border:0;border-radius:10px;padding:9px 13px;cursor:pointer}
+button:hover,select:hover{background:rgba(255,255,255,.2)}button:active{transform:scale(.96)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 option{color:#000}
-label{display:flex;align-items:center;gap:8px;padding:6px;color:var(--dim);cursor:pointer;user-select:none}label:has(input:checked){color:var(--fg)}
-label .sn{flex:1}
-label .hl{width:14px;text-align:center;font-size:11px}
-#hint{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;text-align:center;color:rgba(255,255,255,.4);font-size:11px;pointer-events:none;z-index:4}
-#toast{position:fixed;left:50%;top:16%;transform:translateX(-50%);background:rgba(20,20,24,.94);color:var(--fg);padding:10px 16px;border-radius:10px;font-size:13px;max-width:90vw;text-align:center;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;white-space:pre-line}
+#heart{position:fixed;top:50%;left:50%;z-index:20;font-size:110px;line-height:1;color:var(--accent);opacity:0;transform:translate(-50%,-50%) scale(.4);pointer-events:none;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+#heart.pop{animation:pop .7s ease-out}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-60%) scale(1)}}
+#sheet,#panel{position:fixed;z-index:9;left:50%;bottom:0;width:min(580px,100%);max-height:80vh;overflow:auto;padding:12px 14px calc(18px + env(safe-area-inset-bottom));border-radius:22px 22px 0 0;background:rgba(22,22,27,.96);border:1px solid var(--line);border-bottom:0;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transform:translateX(-50%);animation:up .22s ease-out}
+@keyframes up{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+#sheet[hidden],#panel[hidden]{display:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 12px}
+.sec{margin-bottom:14px}.sec h5{margin:0 0 7px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chip{padding:9px 14px;border-radius:999px;font-size:13px}.chip.on{background:var(--accent);color:#1a1405;font-weight:600}
+.actions{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.actions button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:11px 2px;font-size:11px;color:var(--dim)}
+.actions b{font-size:20px;font-weight:400;filter:none}
+#panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:2px;align-content:start}
+#panel .head{grid-column:1/-1;display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding-bottom:9px;color:var(--dim);font-size:13px}
+label{display:flex;align-items:center;gap:8px;padding:8px 6px;color:var(--dim);cursor:pointer;user-select:none}label:has(input:checked){color:var(--fg)}
+label .sn{flex:1}label .hl{width:14px;text-align:center;font-size:11px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+#toast{position:fixed;left:50%;top:14%;transform:translateX(-50%);background:rgba(20,20,24,.95);color:var(--fg);padding:10px 16px;border-radius:12px;font-size:13px;max-width:90vw;text-align:center;z-index:30;opacity:0;transition:opacity .3s;pointer-events:none;white-space:pre-line;border:1px solid var(--line)}
 #toast.show{opacity:1}
-.tg-box{grid-column:1/-1;padding:10px;border-radius:10px;background:rgba(255,255,255,.06);display:grid;gap:6px}
+.tg-box{grid-column:1/-1;padding:10px;border-radius:12px;background:rgba(255,255,255,.06);display:grid;gap:6px;margin-bottom:6px}
 .tg-box h4{margin:0 0 4px;font-size:13px;color:var(--fg)}
 .tg-box .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tg-box .stat{font-size:12px;color:var(--dim);line-height:1.4}
 .tg-box .warn{color:#ffb84d}
-@media(max-width:520px){#bar{gap:4px;padding:7px}button,select{padding:8px 9px;font-size:13px}#panel{grid-template-columns:1fr;bottom:calc(138px + env(safe-area-inset-bottom));max-height:52vh}#caption{bottom:calc(138px + env(safe-area-inset-bottom))}}
+@media(max-width:520px){#panel{grid-template-columns:1fr}#bar{gap:6px;padding:7px}.rb{min-width:44px;height:44px}.rb.big{min-width:54px;height:54px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
 <div id="stage"><img id="photo" alt="" referrerpolicy="no-referrer" draggable="false"></div>
-<div id="veil"></div><div id="status" aria-live="polite"></div><div id="caption"></div>
-<div id="hint">Свайп/драг · тап — скрыть · S — ★ в Telegram · I — инфо · F — фуллскрин · v6</div>
+<div id="veil"></div><div id="scrim"></div><div id="status" aria-live="polite"></div><div id="caption"></div>
+<div id="top"><button id="topPill" title="Меню"><span id="modeLabel"></span> ▾</button></div>
+<div id="heart">♥</div>
 <div id="toast"></div>
 <div id="panel" hidden></div>
-<div id="bar">
-<button id="prev" title="Назад">←</button><button id="pause">Пауза</button><button id="next" title="Дальше">→</button>
-<button id="fav" title="★ + в Telegram (S)">☆</button>
-<button id="save" title="Сохранить">💾</button>
-<button id="share" title="Поделиться">↗</button>
-<button id="info" title="Информация (I)">ℹ</button>
-<select id="interval" title="Интервал"><option value="2500">2,5 сек</option><option value="5000">5 сек</option><option value="10000">10 сек</option><option value="20000">20 сек</option><option value="60000">1 мин</option></select>
-<select id="mode" title="Режим">
+<div id="sheet" hidden>
+<div class="grab"></div>
+<div class="sec"><h5>Режим</h5><div id="modeChips" class="chips"></div></div>
+<div class="sec"><h5>Смена кадра</h5><div id="intChips" class="chips"></div></div>
+<div class="actions">
+<button id="save"><b>💾</b>Сохранить</button>
+<button id="share"><b>↗</b>Поделиться</button>
+<button id="info"><b>ℹ</b>Инфо</button>
+<button id="full"><b>⛶</b>Экран</button>
+<button id="src"><b>🧭</b>Источники</button>
+</div>
+<select id="mode" hidden>
 <option value="all">Всё подряд</option>
 <option value="mix">Смесь</option>
 <option value="mystery">Загадочное</option>
-<option value="chaos">Абсолютный хаос</option>
+<option value="chaos">Хаос</option>
 <option value="stranger">Чужая жизнь</option>
 <option value="favorites">Избранное</option>
 <option value="forgotten">Забытое</option>
-<option value="historyRandom">Случайный кадр из истории</option>
+<option value="historyRandom">Из истории</option>
 <option value="archive">Только архив</option>
+<option value="timeMachine">Машина времени</option>
 </select>
-<button id="src">Источники</button><button id="full">На весь экран</button>
+<select id="interval" hidden><option value="2500">2,5 сек</option><option value="5000">5 сек</option><option value="10000">10 сек</option><option value="20000">20 сек</option><option value="60000">1 мин</option></select>
+</div>
+<div id="bar">
+<button id="prev" class="rb" title="Назад">‹</button><button id="pause" class="rb big" title="Пауза">⏸</button><button id="next" class="rb" title="Дальше">›</button>
+<button id="fav" class="rb" title="В избранное (S)">☆</button>
+<button id="menu" class="rb" title="Меню">⋯</button>
 </div>
 <script>
-const VERSION = "v6";
+const VERSION = "v9";
 
 const $ = id => document.getElementById(id), enc = encodeURIComponent;
 const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
@@ -496,9 +527,198 @@ SOURCES.mastodon = poolSource("Mastodon", async mood => {
 const WEIGHTS = {picsum:.05, nasa:.1, cleveland:.15, artic:.15, met:.1, smithsonian:.3, europeana:.5, inat:.05, commonsCat:.3, commons:1.0, commonsRandom:2.0, flickr:2.5, openverse:1.0};
 for(const [k,w] of Object.entries(WEIGHTS)) if(SOURCES[k]) SOURCES[k].weight = w;
 
+
+// ========== МАШИНА ВРЕМЕНИ (v7): случайные годы ==========
+const NOWY = new Date().getFullYear();
+const redditSubs = [...SUBS, "TheWayWeWere","Wellthatsucks","Art","drawing","abandoned","LiminalSpace","CrappyDesign","oddlysatisfying","funny","itookapicture","OldSchoolCool","pics"];
+const isoDay = t => new Date(t).toISOString().slice(0,10);
+function redditPosts(arr, mood){
+  const out = [];
+  for(const p of arr || []){
+    if(p.over_18 || p.is_video) continue;
+    const url = p.url_overridden_by_dest || p.url;
+    if(!url || !/^https?:\/\//i.test(url)) continue;
+    if(!(/\.(jpg|jpeg|png|webp)(\?|$)/i.test(url) || /^https?:\/\/i\.redd\.it\//i.test(url))) continue;
+    out.push(normalize(url, (p.title||"").slice(0,100), `https://www.reddit.com${p.permalink||""}`, "Reddit · r/"+(p.subreddit||""), mood, p.author||"", p.created_utc ? isoDay(p.created_utc*1000) : ""));
+  }
+  return out;
+}
+async function redditByYear(api, mood){
+  for(let a=0; a<3; a++){
+    const t0 = Date.UTC(rnd(2010, NOWY), rnd(0,11), rnd(1,26));
+    if(t0 > Date.now()) continue;
+    const t1 = t0 + (a+1)*10*864e5; const sub = await randSub();
+    let arr;
+    try{
+      if(api==="arctic"){
+        const j = await tryJSON(`https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=${sub}&after=${isoDay(t0)}&before=${isoDay(t1)}&limit=100`, 9000);
+        arr = j.data;
+      } else {
+        const j = await tryJSON(`https://api.pullpush.io/reddit/search/submission/?subreddit=${sub}&after=${Math.floor(t0/1000)}&before=${Math.floor(t1/1000)}&size=100&sort_type=score&sort=desc`, 9000);
+        arr = j.data;
+      }
+    } catch { continue; }
+    const out = redditPosts(arr, mood);
+    if(out.length) return out;
+  }
+  throw Error("reddit empty");
+}
+delete SOURCES.reddit; delete SOURCES.loc;
+SOURCES.redditArctic = poolSource("Reddit по годам (Arctic Shift)", m => redditByYear("arctic", m), 4.0, true, true);
+SOURCES.redditPull = poolSource("Reddit по годам (Pullpush)", m => redditByYear("pull", m), 2.0, true, true);
+
+SOURCES.iaYear = poolSource("Internet Archive по годам", async mood => {
+  const y = rnd(1900, 2024);
+  const q = `mediatype:image AND date:[${y}-01-01 TO ${y}-12-31]`;
+  const j = await tryJSON(`https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&rows=40&page=${rnd(1,4)}&output=json`, 9000);
+  const out = (j.response?.docs || []).map(d => normalize(`https://archive.org/services/img/${d.identifier}`, d.title || "Без названия", `https://archive.org/details/${d.identifier}`, "Internet Archive", mood, d.creator, String(y)));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 2.5, true, true, true);
+
+SOURCES.commonsYear = poolSource("Wikimedia по годам", async () => {
+  const y = rnd(1880, 2024);
+  const j = await fetchJSON(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc(y+" photograph filetype:bitmap")}&gsrlimit=40&gsroffset=${rnd(0,200)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=1600&format=json&origin=*`, 8000);
+  return Object.values(j.query?.pages || {}).map(p => { const it = cmItem(p, "Wikimedia", false); if(it) it.date = "~"+y; return it; });
+}, 2.0, false, true, true);
+
+SOURCES.locYear = poolSource("Library of Congress по годам", async mood => {
+  const y = rnd(1860, 1990);
+  const j = await tryJSON(`https://www.loc.gov/photos/?q=${enc(pick(WORDS))}&dates=${y}&fo=json&c=30`, 9000);
+  const out = (j.results || []).map(x => normalize(Array.isArray(x.image_url) ? x.image_url[x.image_url.length-1] : null, x.title, x.url, "Library of Congress", mood, "", x.date || String(y)));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 1.5, true, false, true);
+
+SOURCES.pastvu = poolSource("PastVu по годам", async () => {
+  const [la,lo] = pick(PV_CITIES), y = rnd(1890, 2005);
+  const params = enc(JSON.stringify({geo:[la+(Math.random()-.5)*.2, lo+(Math.random()-.5)*.3], limit:30, distance:20000, year:y, year2:y+6}));
+  const j = await tryJSON(`https://pastvu.com/api2?method=photo.giveNearestPhotos&params=${params}`, 9000);
+  const out = (j?.result?.photos || []).filter(p => p.file).map(p => normalize(`https://pastvu.com/_p/a/${p.file}`, p.title || "PastVu", `https://pastvu.com/p/${p.cid}`, "PastVu", false, "", p.year || ""));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 2.0, false, true, true);
+
+for(const k of ["redditArctic","redditPull","iaYear","commonsYear","locYear","pastvu"]) SOURCES[k].timed = true;
+SOURCES.redditArctic.weight = 4.0;
+
+
+// ========== ЕЩЁ СЛУЧАЙНЕЕ + НОВЫЕ РЕСУРСЫ (v9) ==========
+// Пул случайных слов — заголовки случайных статей Википедии на разных языках
+let WORDPOOL = [], wordLoading = null;
+async function rword(){
+  if(WORDPOOL.length < 3 && !wordLoading){
+    wordLoading = (async () => {
+      try{
+        const lang = pick(["en","ru","de","fr","es","it","pt","pl","ja","nl","sv","uk","tr","cs","fi","ko","ar","zh"]);
+        const j = await fetchJSON(`https://${lang}.wikipedia.org/w/api.php?action=query&list=random&rnnamespace=0&rnlimit=40&format=json&origin=*`, 6000);
+        WORDPOOL.push(...(j.query?.random||[]).map(x => x.title).filter(t => t.length < 40));
+      } catch {} finally { wordLoading = null; }
+    })();
+    if(!WORDPOOL.length) await wordLoading;
+  }
+  return WORDPOOL.length ? WORDPOOL.splice(rnd(0, WORDPOOL.length-1), 1)[0] : pick(WORDS);
+}
+const cleanQ = w => w.replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim() || pick(WORDS);
+// пробует случайное слово, при пустой выдаче — обычное
+async function withWord(fn){
+  for(const w of [cleanQ(await rword()), cleanQ(await rword()), pick(WORDS)]){
+    try{ const r = (await fn(w)).filter(Boolean); if(r.length) return r; } catch {}
+  }
+  throw Error("empty");
+}
+
+SOURCES.wikiRandom = poolSource("Википедия — случайная статья", async () => {
+  const langs = ["en","ru","de","fr","es","it","pt","pl","ja","nl","sv","uk","tr","cs","fi","ko","ar","zh"];
+  const res = await Promise.allSettled(Array.from({length:8}, () => fetchJSON(`https://${pick(langs)}.wikipedia.org/api/rest_v1/page/random/summary`, 7000)));
+  const out = res.filter(r => r.status==="fulfilled" && r.value.thumbnail?.source && !/\.svg/i.test(r.value.thumbnail.source))
+    .map(r => { const v = r.value; return normalize(v.thumbnail.source.replace(/\/\d+px-/, "/1000px-"), v.title, v.content_urls?.desktop?.page, "Википедия", false, "", ""); });
+  if(!out.length) throw Error("empty");
+  return out;
+}, 2.5, false, false);
+
+SOURCES.commonsWord = poolSource("Wikimedia — случайное слово", () => withWord(async w => {
+  const j = await fetchJSON(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${enc(w+" filetype:bitmap")}&gsrlimit=30&prop=imageinfo&iiprop=url|mime&iiurlwidth=1600&format=json&origin=*`, 8000);
+  return Object.values(j.query?.pages || {}).map(p => { const it = cmItem(p, "Wikimedia · «"+w+"»", false); return it; });
+}), 3.0, false, true);
+
+SOURCES.openverseWord = poolSource("Openverse — случайное слово", () => withWord(async w => {
+  const j = await tryJSON(`https://api.openverse.org/v1/images/?q=${enc(w)}&page_size=30&page=${rnd(1,3)}`, 8000);
+  return (j.results||[]).map(x => normalize(x.url || x.thumbnail, x.title, x.foreign_landing_url, "Openverse · «"+w+"»", false, x.creator));
+}), 2.5, false, true);
+
+SOURCES.iaWord = poolSource("Internet Archive — случайное слово", () => withWord(async w => {
+  const j = await tryJSON(`https://archive.org/advancedsearch.php?q=${enc("mediatype:image AND ("+w+")")}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=date&rows=30&page=${rnd(1,3)}&output=json`, 9000);
+  return (j.response?.docs||[]).map(d => normalize(`https://archive.org/services/img/${d.identifier}`, d.title||w, `https://archive.org/details/${d.identifier}`, "Internet Archive · «"+w+"»", false, d.creator, d.date));
+}), 2.0, true, true, true);
+
+SOURCES.flickrWord = poolSource("Flickr — случайный тег", async () => {
+  for(let i=0;i<3;i++){
+    let t = cleanQ(await rword()).split(" ")[0].toLowerCase();
+    if(t.length < 3) t = pick(WORDS).split(" ")[0];
+    try{
+      const j = await jsonp(`https://api.flickr.com/services/feeds/photos_public.gne?format=json&tags=${enc(t)}`, 7000);
+      const out = (j?.items||[]).map(i => normalize(i.media?.m?.replace(/_m\.jpg$/,"_b.jpg"), i.title||t, i.link||"", "Flickr · #"+t, false, flickrAuthor(i.author)));
+      if(out.length) return out;
+    } catch {}
+  }
+  throw Error("empty");
+}, 3.0, false, true);
+
+const LEMMY = ["lemmy.world","lemmy.ml","sh.itjust.works","lemmy.ca","feddit.de","lemm.ee"];
+SOURCES.lemmy = poolSource("Lemmy", async mood => {
+  const host = pick(LEMMY), sort = pick(["Active","Hot","New","TopWeek","TopMonth","TopYear","TopAll","Scaled","Controversial"]);
+  const j = await fetchJSON(`https://${host}/api/v3/post/list?type_=All&sort=${sort}&limit=50&page=${rnd(1,12)}`, 9000);
+  return (j.posts||[]).filter(x => !x.post.nsfw && !x.community.nsfw && /\.(jpe?g|png|webp)(\?|$)/i.test(x.post.url||""))
+    .map(x => normalize(x.post.url, x.post.name, x.post.ap_id, "Lemmy · "+x.community.name, mood, x.creator?.name, (x.post.published||"").slice(0,10)));
+}, 2.5, true, true);
+
+SOURCES.wellcome = poolSource("Wellcome Collection", mood => withWord(async w => {
+  const j = await fetchJSON(`https://api.wellcomecollection.org/catalogue/v2/images?query=${enc(w)}&pageSize=40&page=${rnd(1,3)}`, 9000);
+  return (j.results||[]).map(x => { const u = (x.locations?.[0]?.url||""); if(!/info\.json$/.test(u)) return null;
+    return normalize(u.replace(/info\.json$/, "full/900,/0/default.jpg"), x.source?.title || w, `https://wellcomecollection.org/works/${x.source?.id}`, "Wellcome", mood); });
+}), 1.5, true, false, true);
+
+SOURCES.vam = poolSource("V&A Museum", mood => withWord(async w => {
+  const j = await fetchJSON(`https://api.vam.ac.uk/v2/objects/search?q=${enc(w)}&images_exist=1&page_size=40&page=${rnd(1,3)}`, 9000);
+  return (j.records||[]).filter(r => r._images?._iiif_image_base_url).map(r => normalize(r._images._iiif_image_base_url+"full/!1000,1000/0/default.jpg", r._primaryTitle || r.objectType, `https://collections.vam.ac.uk/item/${r.systemNumber}/`, "V&A", mood, r._primaryMaker?.name||"", r._primaryDate||""));
+}), 1.0, true, false, true);
+
+const FI_WORDS = ["ihmiset","katu","perhe","juhla","kylä","kesä","talvi","työ","koulu","lapset","kauppa","laiva","juna","talo","kirkko","sota","häät","tori","urheilu","joulu","kasvot","kaupunki","tehdas","maatila","muotokuva"];
+SOURCES.finna = poolSource("Finna.fi — архивы Финляндии", async mood => {
+  const j = await fetchJSON(`https://api.finna.fi/api/v1/search?lookfor=${enc(pick(FI_WORDS))}&type=AllFields&filter[]=online_boolean:1&filter[]=format:0/Image/&field[]=id&field[]=title&field[]=images&field[]=year&limit=40&page=${rnd(1,8)}`, 9000);
+  const out = (j.records||[]).filter(r => r.images?.[0]).map(r => normalize("https://api.finna.fi"+r.images[0], r.title, `https://finna.fi/Record/${enc(r.id)}`, "Finna.fi", mood, "", r.year||""));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 2.0, true, true, true);
+
+const PIXELFED2 = ["pixelfed.social","pixelfed.de","pixelfed.fr","pixelfed.ca","pixey.org"];
+SOURCES.pixelfed = poolSource("Pixelfed", async mood => {
+  const j = await fetchJSON(`https://${pick(PIXELFED2)}/api/v1/timelines/public?only_media=true&limit=40`, 8000);
+  const out = [];
+  for(const p of j) for(const a of p.media_attachments||[]) if(a.type==="image" && !p.sensitive)
+    out.push(normalize(a.url||a.preview_url, (p.content||"").replace(/<[^>]*>/g,"").slice(0,100)||"Pixelfed", p.url, "Pixelfed", mood, p.account?.display_name||p.account?.username));
+  if(!out.length) throw Error("empty");
+  return out;
+}, 1.5, true, true);
+
+MASTODON.push("mas.to","mastodon.art","mstdn.jp","techhub.social","chaos.social","sakurajima.social","mastodon.nl","mastodon.green");
+
+// случайный сабреддит: иногда берём не из списка, а ищем случайный по префиксу
+async function randSub(){
+  if(Math.random() < 0.4){
+    try{
+      const pre = String.fromCharCode(97+rnd(0,25)) + String.fromCharCode(97+rnd(0,25));
+      const j = await fetchJSON(`https://arctic-shift.photon-reddit.com/api/subreddits/search?subreddit_prefix=${pre}&min_subscribers=2000&limit=30`, 5000);
+      const names = (j.data||[]).map(x => x.display_name || x.subreddit).filter(Boolean);
+      if(names.length) return pick(names);
+    } catch {}
+  }
+  return pick(redditSubs);
+}
 // ========== DEFAULT SOURCES ==========
-const DEFAULT_ON = ["flickr","flickrRaw","jetstream","commonsRandom","commonsRaw","commons","iaWeird","pastvu","mastodon","bluesky","openverse","europeana","smithsonian","cleveland","artic","met","nasa","picsum","inat","commonsCat"];
-const SOURCE_VERSION = "v6-raw";
+const DEFAULT_ON = ["wikiRandom","commonsWord","openverseWord","iaWord","flickrWord","lemmy","wellcome","vam","finna","pixelfed","flickr","flickrRaw","jetstream","commonsRandom","commonsRaw","commons","iaWeird","pastvu","mastodon","bluesky","openverse","redditArctic","redditPull","iaYear","commonsYear","locYear","europeana","smithsonian","cleveland","artic","met","nasa","picsum","inat","commonsCat"];
+const SOURCE_VERSION = "v9-random";
 if(store.get("sourcesVersion","") !== SOURCE_VERSION){
   for(const [k,s] of Object.entries(SOURCES)) s.enabled = DEFAULT_ON.includes(k);
   const x = {}; for(const [k,s] of Object.entries(SOURCES)) x[k] = s.enabled;
@@ -568,7 +788,7 @@ function updateBadge(){
   const btn = $("fav");
   const isF = currentItem && isFav(currentItem.url);
   const n = queue.length;
-  btn.textContent = (isF?"★":"☆") + (n?` ${n}`:"");
+  btn.textContent = (isF?"★":"☆") + (n?` ${n}`:""); btn.classList.toggle("on", !!isF);
   btn.title = isF ? "Убрать из избранного" : "В избранное" + (tgReady()?" + в Telegram":"");
 }
 const qEntry = it => ({url:it.url, title:it.title||"", link:it.link||it.url, source:it.source||"", author:it.author||"", date:it.date||"", addedAt:Date.now(), attempts:0});
@@ -642,7 +862,7 @@ const favoritesSource = {
 };
 
 let mode = store.get("mode", "mix");
-if(!["all","mix","mystery","chaos","stranger","favorites","forgotten","historyRandom","archive"].includes(mode)) mode = "mix";
+if(!["all","mix","mystery","chaos","stranger","favorites","forgotten","historyRandom","archive","timeMachine"].includes(mode)) mode = "mix";
 
 let last = null, history = [], pos = -1, paused = false, timer = null, busy = false, buffer = [], fillCount = 0, waiters = [];
 let currentItem = null, recentSources = [], failStreak = 0, badStreak = 0, showTok = 0;
@@ -657,6 +877,7 @@ function candidates(){
     const list = enabled.filter(s => s.archive);
     return {list, mood:false};
   }
+  if(mode==="timeMachine") return {list:enabled.filter(s => s.timed), mood:Math.random()<0.3};
   if(mode==="chaos") return {list:enabled, mood:Math.random()<0.5};
   if(mode==="stranger"){
     const list = enabled.filter(s => s.stranger);
@@ -673,10 +894,10 @@ function rememberSource(s){
   if(recentSources.length > 8) recentSources.shift();
 }
 function weighted(list, mood){
-  if(mode==="chaos" || Math.random() < 0.4){ const s = pick(list); rememberSource(s); return s; }
+  if(mode==="chaos" || Math.random() < 0.6){ const s = pick(list); rememberSource(s); return s; }
   let total = 0;
   const scores = list.map(s => {
-    let w = s.weight;
+    let w = s.weight * (0.3 + Math.random()*1.4);
     if(mood && s.mood) w *= 3;
     w = w / (1 + recentSources.filter(n => n===s.name).length*4);
     if(last && s===last) w *= 0.15;
@@ -865,7 +1086,7 @@ function schedule(){
   const base = Number($("interval").value);
   timer = setTimeout(() => go(1), Math.max(1200, base * (0.6 + Math.random() * 0.8)));
 }
-function pause(){ paused = !paused; $("pause").textContent = paused?"Продолжить":"Пауза"; schedule(); }
+function pause(){ paused = !paused; $("pause").textContent = paused?"▶":"⏸"; schedule(); }
 
 $("next").onclick = () => go(1);
 $("prev").onclick = () => go(-1);
@@ -911,7 +1132,8 @@ allBtn.textContent = "Все источники"; noneBtn.textContent = "Вык�
 descEl.textContent = "По умолчанию включены только стабильные. Источники «прокси» могут не работать. 🟢 работает, 🟡 давно не проверялся, 🔴 пауза после ошибок, ⚪ не пробовали, ⚫ выключен.";
 allBtn.onclick = () => { Object.values(SOURCES).forEach(s => s.enabled=true); renderSources(); };
 noneBtn.onclick = () => { Object.values(SOURCES).forEach(s => s.enabled=false); renderSources(); };
-headEl.append(allBtn, noneBtn, descEl); panel.append(headEl);
+const closeBtn = document.createElement("button"); closeBtn.textContent = "✕ Закрыть"; closeBtn.onclick = () => { panel.hidden = true; };
+headEl.append(closeBtn, allBtn, noneBtn, descEl); panel.append(headEl);
 
 const checks = {}, dots = {};
 function healthEmoji(s){
@@ -967,21 +1189,53 @@ $("tgSetup").onclick = () => {
 $("tgSendAll").onclick = sendAllFavorites;
 $("tgClearSent").onclick = () => { sentSet = new Set(); store.set("sent", []); refreshTgStat(); showToast("История сброшена"); };
 
-$("src").onclick = () => { panel.hidden = !panel.hidden; wake(); refreshTgStat(); };
+$("src").onclick = () => { sheet.hidden = true; panel.hidden = !panel.hidden; wake(); refreshTgStat(); };
 
+const sheet = $("sheet");
+function openSheet(){ panel.hidden = true; sheet.hidden = false; document.body.classList.remove("idle"); }
+function closeUI(){ const c = !sheet.hidden || !panel.hidden; sheet.hidden = true; panel.hidden = true; return c; }
+function burst(){ const h = $("heart"); h.classList.remove("pop"); void h.offsetWidth; h.classList.add("pop"); }
+function syncChips(){
+  for(const [sel,box] of [[$("mode"),$("modeChips")],[$("interval"),$("intChips")]])
+    for(const b of box.children) b.classList.toggle("on", b.dataset.v===sel.value);
+  $("modeLabel").textContent = $("mode").selectedOptions[0]?.textContent || "";
+}
+function makeChips(sel, box){
+  for(const o of sel.options){
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = o.textContent; b.dataset.v = o.value;
+    b.onclick = () => { sel.value = o.value; if(sel.onchange) sel.onchange(); syncChips(); };
+    box.append(b);
+  }
+}
+makeChips($("mode"), $("modeChips")); makeChips($("interval"), $("intChips")); syncChips();
+$("menu").onclick = () => sheet.hidden ? openSheet() : (sheet.hidden = true);
+$("topPill").onclick = openSheet;
 let idleT;
-function wake(){document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if(panel.hidden) document.body.classList.add("idle"); }, 5000)}
+function wake(){document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if(panel.hidden && sheet.hidden) document.body.classList.add("idle"); }, 5000)}
 
 let sx=0, sy=0, down=false;
 const stage = $("stage");
 stage.addEventListener("pointerdown", e => { down=true; sx=e.clientX; sy=e.clientY; }, {passive:true});
+let lastTap = 0, tapT = null;
 stage.addEventListener("pointerup", e => {
-  if(!down) return; down=false;
+  if(!down) return; down = false;
   const dx = e.clientX - sx, dy = e.clientY - sy;
-  if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.25) go(dx<0?1:-1);
-  else if(Math.abs(dx)<10 && Math.abs(dy)<10){
-    if(document.body.classList.contains("idle")) wake();
-    else { panel.hidden = true; document.body.classList.add("idle"); }
+  if(Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)*1.25){ go(dx<0?1:-1); return; }
+  if(dy < -70 && Math.abs(dy) > Math.abs(dx)*1.25){ openSheet(); return; }
+  if(Math.abs(dx) < 10 && Math.abs(dy) < 10){
+    if(closeUI()) return;
+    const now = Date.now();
+    if(now - lastTap < 320){
+      clearTimeout(tapT); lastTap = 0;
+      if(currentItem){ toggleFav(currentItem); if(isFav(currentItem.url)) burst(); }
+      wake(); return;
+    }
+    lastTap = now;
+    tapT = setTimeout(() => {
+      if(document.body.classList.contains("idle")) wake();
+      else document.body.classList.add("idle");
+    }, 300);
   }
 }, {passive:true});
 stage.addEventListener("pointercancel", () => { down=false; }, {passive:true});
@@ -994,6 +1248,8 @@ addEventListener("keydown", e => {
   else if(e.code==="KeyF") $("full").click();
   else if(e.code==="KeyS") toggleFav(currentItem);
   else if(e.code==="KeyI") $("info").click();
+  else if(e.code==="KeyM") openSheet();
+  else if(e.code==="Escape") closeUI();
   wake();
 });
 addEventListener("mousemove", wake);
@@ -1005,6 +1261,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 if(!tgReady()) setTimeout(() => showToast("Telegram не настроен: Источники → «Задать токен и чат»", 5000), 2500);
+if(!store.get("tipShown", false)){ showToast("Двойной тап — ★\nСвайп вверх — меню\nТап — скрыть интерфейс", 6500); store.set("tipShown", true); }
 wake(); refill(); go(1); refreshTgStat();
 </script>
 </body></html>
