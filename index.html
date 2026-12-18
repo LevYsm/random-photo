@@ -58,13 +58,46 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .tg-box .warn{color:#ffb84d}
 @media(max-width:520px){#panel{grid-template-columns:1fr}#bar{gap:6px;padding:7px}.rb{min-width:44px;height:44px}.rb.big{min-width:54px;height:54px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+#strip{display:none;position:fixed;left:18px;bottom:calc(18px + env(safe-area-inset-bottom));gap:6px;z-index:5;max-width:calc(50vw - 200px);overflow-x:auto;scrollbar-width:none;transition:opacity .3s}
+#strip::-webkit-scrollbar{display:none}
+#strip img{width:62px;height:62px;flex:none;object-fit:cover;border-radius:10px;opacity:.55;cursor:pointer;border:2px solid transparent;transition:opacity .15s,transform .15s}
+#strip img:hover{opacity:1;transform:translateY(-3px)}#strip img.on{opacity:1;border-color:var(--accent)}
+body.idle #strip{opacity:0;pointer-events:none}
+#helpBtn{display:none;pointer-events:auto;margin-left:8px;background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:13px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+#help{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#help[hidden]{display:none}
+.hbox{background:rgba(22,22,27,.97);border:1px solid var(--line);border-radius:18px;padding:22px 26px;max-width:min(520px,92vw)}
+.hbox h4{margin:0 0 12px;font-size:16px}.hbox div{display:flex;justify-content:space-between;gap:24px;padding:5px 0;color:var(--dim);font-size:14px}
+kbd{background:rgba(255,255,255,.12);border-radius:6px;padding:2px 8px;font:inherit;font-size:12px;color:var(--fg);margin-left:3px}
+body.fill #photo{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;object-fit:cover}
+@media(min-width:900px){
+  #strip{display:flex}#helpBtn{display:inline-block}
+  #caption{bottom:calc(100px + env(safe-area-inset-bottom))}
+  #caption a{font-size:19px}#caption span{font-size:13px}
+  #bar{bottom:calc(22px + env(safe-area-inset-bottom))}
+}
 </style>
 </head>
 <body>
 <div id="stage"><img id="photo" alt="" referrerpolicy="no-referrer" draggable="false"></div>
 <div id="veil"></div><div id="scrim"></div><div id="status" aria-live="polite"></div><div id="caption"></div>
-<div id="top"><button id="topPill" title="Меню"><span id="modeLabel"></span> ▾</button></div>
+<div id="top"><button id="topPill" title="Меню"><span id="modeLabel"></span> ▾</button><button id="helpBtn" title="Горячие клавиши">⌨ ?</button></div>
 <div id="heart">♥</div>
+<div id="help" hidden><div class="hbox"><h4>Горячие клавиши</h4>
+<div><span>Листать</span><span><kbd>←</kbd><kbd>→</kbd> или колесо мыши</span></div>
+<div><span>Пауза</span><kbd>Пробел</kbd></div>
+<div><span>★ + в Telegram</span><span><kbd>S</kbd> или двойной клик</span></div>
+<div><span>Скачать фото</span><kbd>D</kbd></div>
+<div><span>Скопировать ссылку</span><kbd>C</kbd></div>
+<div><span>Открыть источник</span><kbd>O</kbd></div>
+<div><span>Заполнить экран</span><kbd>Z</kbd></div>
+<div><span>Полный экран</span><kbd>F</kbd></div>
+<div><span>Меню</span><kbd>M</kbd></div>
+<div><span>Информация</span><kbd>I</kbd></div>
+<div><span>Закрыть / справка</span><span><kbd>Esc</kbd> <kbd>?</kbd></span></div>
+</div></div>
+<div id="strip"></div>
 <div id="toast"></div>
 <div id="panel" hidden></div>
 <div id="sheet" hidden>
@@ -98,7 +131,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 <button id="menu" class="rb" title="Меню">⋯</button>
 </div>
 <script>
-const VERSION = "v9";
+const VERSION = "v11";
 
 const $ = id => document.getElementById(id), enc = encodeURIComponent;
 const rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
@@ -145,7 +178,9 @@ const PROXIES = [
   u => "https://corsproxy.io/?url=" + enc(u)
 ];
 function viaProxies(url, ms){
-  return Promise.any(PROXIES.map(async p => {
+  const custom = store.get("proxyUrl","");
+  const list = custom ? [u => custom + "?url=" + enc(u), ...PROXIES] : PROXIES;
+  return Promise.any(list.map(async p => {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try{
       const r = await fetch(p(url), {signal: c.signal});
@@ -205,9 +240,10 @@ function preload(u){
 const WORDS = ["people","portrait","street","family","room","kitchen","party","holiday","travel","food","desk","bedroom","school","market","train","bus","concert","wedding","birthday","old photo","friends","selfie","garden","shop","rain","snow","night","summer","winter","museum","car","house","window","beach","mountain","village","city","art","drawing","collection","memory","daily life","random","commute","home","messy room","cooking","street art","festival","crowd","office","church","architecture","interior","landscape","black and white","vintage","polaroid","film photography"];
 const MOOD = ["abandoned","empty room","fog","night street","old building","lonely","liminal","strange room","dark hallway","empty station","mist","shadow","ruins","quiet street","uncanny","eerie","forgotten","nostalgic","vintage","old photo","polaroid","film grain","blurry","weird","surreal"];
 const CHAN_BOARDS = ["p","ck","a","g","out","tg","vr","wg","an","m","diy","fit","lit","int","k","w"];
-const DVACH_BOARDS = ["b","fag","vg","au","mu","food","diy","zoo","cc","po","fi"];
+const DVACH_BOARDS = ["vg","au","mu","food","diy","zoo","fi"];
 const SUBS = ["pics","itookapicture","photographs","OldSchoolCool","mildlyinteresting","interestingasfuck","FoundPhotos","streetphotography","analog","Polaroid","vintagephotography","memes","cursedimages","blursedimages","hmmm","UrbanHell","ANormalDayInRussia","pareidolia","confusing_perspective","DesignPorn"];
 const MASTODON = ["mastodon.social","mastodon.online","mastodon.world","mstdn.social","photog.social"];
+CHAN_BOARDS.push("trv","fa","sp","mu","ic","3","co");
 const ARCHIVE_COLLECTIONS = "opensource_image,flickr,usgovernment,smithsonian,prelinger,metropolitanmuseum";
 const WIKI_CATS = ["Featured pictures on Wikimedia Commons","Quality images","Historical images","Street photography","Portrait photographs","Landscape photographs","Black and white photographs","19th-century photographs","20th-century photographs","Interiors","Architecture photographs","Food photography"];
 
@@ -406,25 +442,24 @@ const SOURCES = {
    return (j.results || []).map(x => normalize(Array.isArray(x.image_url) ? x.image_url[x.image_url.length-1] : null, x.title, x.url, "Library of Congress", mood, "", x.date || ""));
  }, 1.0, true, false, true),
 
- chan4: poolSource("4chan (прокси)", async () => {
+ chan4: poolSource("4chan", async () => {
    const board = pick(CHAN_BOARDS);
-   const j = await tryJSON(`https://a.4cdn.org/${board}/catalog.json`, 9000);
+   const j = await tryJSON(`https://a.4cdn.org/${board}/${rnd(1,10)}.json`, 9000);
    const out = [];
-   for(const page of j) for(const t of page.threads || []){
-     if(!t.tim || !/^\.(jpg|jpeg|png|webp)$/i.test(t.ext||"")) continue;
-     out.push(normalize(`https://i.4cdn.org/${board}/${t.tim}${t.ext}`, (t.sub || t.name || "4chan").replace(/<[^>]+>/g,"").slice(0,100), `https://boards.4chan.org/${board}/thread/${t.no}`, "4chan", false, t.name || "Anonymous"));
+   for(const t of j.threads || []) for(const p of t.posts || []){
+     if(!p.tim || !/^\.(jpg|jpeg|png|webp)$/i.test(p.ext||"")) continue;
+     out.push(normalize(`https://i.4cdn.org/${board}/${p.tim}${p.ext}`, (p.sub || p.com || p.filename || "4chan").replace(/<[^>]+>/g," ").slice(0,100), `https://boards.4chan.org/${board}/thread/${t.posts[0].no}`, "4chan /"+board+"/", false, p.name || "Anonymous"));
    }
    return out;
  }, 2.0, true, true),
 
  dvach: poolSource("2ch.hk (прокси)", async () => {
-   const board = pick(DVACH_BOARDS);
-   const j = await tryJSON(`https://2ch.hk/${board}/catalog.json`, 9000);
+   const board = pick(DVACH_BOARDS), pg = rnd(0,9);
+   const j = await tryJSON(`https://2ch.hk/${board}/${pg===0?"index":pg}.json`, 9000);
    const out = [];
-   for(const t of j.threads || []){
-     const f = (t.files || [])[0];
-     if(!f?.path || !/\.(jpg|jpeg|png|webp)$/i.test(f.path)) continue;
-     out.push(normalize(`https://2ch.hk${f.path}`, (t.subject || t.comment || "2ch.hk").replace(/<[^>]+>/g,"").slice(0,100) || "2ch.hk", `https://2ch.hk/${board}/res/${t.num}.html`, "2ch.hk", false));
+   for(const t of j.threads || []) for(const p of t.posts || []) for(const f of p.files || []){
+     if(!f.path || !/\.(jpg|jpeg|png|webp)$/i.test(f.path)) continue;
+     out.push(normalize(`https://2ch.hk${f.path}`, (p.subject || p.comment || "2ch.hk").replace(/<[^>]+>/g," ").slice(0,100) || "2ch.hk", `https://2ch.hk/${board}/res/${t.thread_num || t.posts[0]?.num}.html`, "2ch.hk /"+board+"/", false));
    }
    return out;
  }, 2.0, true, true),
@@ -544,17 +579,20 @@ function redditPosts(arr, mood){
   return out;
 }
 async function redditByYear(api, mood){
-  for(let a=0; a<3; a++){
-    const t0 = Date.UTC(rnd(2010, NOWY), rnd(0,11), rnd(1,26));
-    if(t0 > Date.now()) continue;
-    const t1 = t0 + (a+1)*10*864e5; const sub = await randSub();
+  for(let a=0; a<4; a++){
+    const global = a < 2;   // первые попытки — весь Reddit целиком, без сабреддита
+    const t0 = Date.UTC(rnd(2010, NOWY), rnd(0,11), rnd(1,28), rnd(0,23), rnd(0,59));
+    if(t0 > Date.now() - 864e5) continue;
+    const t1 = t0 + (global ? (a+1)*3600e3 : (a-1)*10*864e5);
+    const sub = global ? "" : await randSub();
     let arr;
     try{
       if(api==="arctic"){
-        const j = await tryJSON(`https://arctic-shift.photon-reddit.com/api/posts/search?subreddit=${sub}&after=${isoDay(t0)}&before=${isoDay(t1)}&limit=100`, 9000);
+        const iso = t => new Date(t).toISOString().slice(0,19);
+        const j = await tryJSON(`https://arctic-shift.photon-reddit.com/api/posts/search?${sub?"subreddit="+sub+"&":""}after=${iso(t0)}&before=${iso(t1)}&limit=100`, 12000);
         arr = j.data;
       } else {
-        const j = await tryJSON(`https://api.pullpush.io/reddit/search/submission/?subreddit=${sub}&after=${Math.floor(t0/1000)}&before=${Math.floor(t1/1000)}&size=100&sort_type=score&sort=desc`, 9000);
+        const j = await tryJSON(`https://api.pullpush.io/reddit/search/submission/?${sub?"subreddit="+sub+"&":""}after=${Math.floor(t0/1000)}&before=${Math.floor(t1/1000)}&size=100&sort_type=created_utc&sort=asc`, 12000);
         arr = j.data;
       }
     } catch { continue; }
@@ -717,8 +755,8 @@ async function randSub(){
   return pick(redditSubs);
 }
 // ========== DEFAULT SOURCES ==========
-const DEFAULT_ON = ["wikiRandom","commonsWord","openverseWord","iaWord","flickrWord","lemmy","wellcome","vam","finna","pixelfed","flickr","flickrRaw","jetstream","commonsRandom","commonsRaw","commons","iaWeird","pastvu","mastodon","bluesky","openverse","redditArctic","redditPull","iaYear","commonsYear","locYear","europeana","smithsonian","cleveland","artic","met","nasa","picsum","inat","commonsCat"];
-const SOURCE_VERSION = "v9-random";
+const DEFAULT_ON = ["chan4","wikiRandom","commonsWord","openverseWord","iaWord","flickrWord","lemmy","wellcome","vam","finna","pixelfed","flickr","flickrRaw","jetstream","commonsRandom","commonsRaw","commons","iaWeird","pastvu","mastodon","bluesky","openverse","redditArctic","redditPull","iaYear","commonsYear","locYear","europeana","smithsonian","cleveland","artic","met","nasa","picsum","inat","commonsCat"];
+const SOURCE_VERSION = "v10-all";
 if(store.get("sourcesVersion","") !== SOURCE_VERSION){
   for(const [k,s] of Object.entries(SOURCES)) s.enabled = DEFAULT_ON.includes(k);
   const x = {}; for(const [k,s] of Object.entries(SOURCES)) x[k] = s.enabled;
@@ -726,7 +764,7 @@ if(store.get("sourcesVersion","") !== SOURCE_VERSION){
   store.set("sourcesVersion", SOURCE_VERSION);
 } else {
   const saved = store.get("sources", {});
-  for(const [k,s] of Object.entries(SOURCES)) if(k in saved) s.enabled = !!saved[k];
+  for(const [k,s] of Object.entries(SOURCES)) s.enabled = (k in saved) ? !!saved[k] : DEFAULT_ON.includes(k);
 }
 
 // ========== TELEGRAM ==========
@@ -1045,6 +1083,7 @@ function show(it, dir=1){
     let fn = ""; try{ fn = decodeURIComponent(it.url.split("?")[0].split("/").pop()).slice(0,36); }catch{}
     s.textContent = it.source + (it.author?" · "+it.author:"") + (it.date?" · "+it.date:"") + (fn && /\.(jpe?g|png|webp)$/i.test(fn)?" · "+fn:"");
     cap.append(a, s);
+    document.title = (it.title || "Фото").slice(0,60); renderStrip();
     updateBadge();
   }, 150);
 }
@@ -1084,7 +1123,7 @@ function schedule(){
   clearTimeout(timer);
   if(paused) return;
   const base = Number($("interval").value);
-  timer = setTimeout(() => go(1), Math.max(1200, base * (0.6 + Math.random() * 0.8)));
+  timer = setTimeout(() => document.hidden ? schedule() : go(1), Math.max(1200, base * (0.6 + Math.random() * 0.8)));
 }
 function pause(){ paused = !paused; $("pause").textContent = paused?"▶":"⏸"; schedule(); }
 
@@ -1167,6 +1206,7 @@ tgBox.innerHTML = `
     <button id="tgSetup">Задать токен и чат</button>
     <button id="tgSendAll">Отправить всё из избранного</button>
     <button id="tgClearSent">Сбросить историю отправленных</button>
+    <button id="proxySetup">Свой прокси</button>
   </div>
   <div class="stat" id="tgStat"></div>`;
 panel.insertBefore(tgBox, headEl.nextSibling);
@@ -1185,6 +1225,12 @@ $("tgSetup").onclick = () => {
   refreshTgStat(); updateBadge();
   showToast(tgReady() ? "Telegram сохранён" : "Токен или чат пустые");
   processQueue();
+};
+$("proxySetup").onclick = () => {
+  const u = prompt("Адрес своего прокси (Cloudflare Worker). Пусто — сбросить:", store.get("proxyUrl",""));
+  if(u === null) return;
+  store.set("proxyUrl", u.trim().replace(/\/$/,""));
+  showToast(u.trim() ? "Прокси сохранён" : "Прокси сброшен");
 };
 $("tgSendAll").onclick = sendAllFavorites;
 $("tgClearSent").onclick = () => { sentSet = new Set(); store.set("sent", []); refreshTgStat(); showToast("История сброшена"); };
@@ -1211,6 +1257,27 @@ function makeChips(sel, box){
 makeChips($("mode"), $("modeChips")); makeChips($("interval"), $("intChips")); syncChips();
 $("menu").onclick = () => sheet.hidden ? openSheet() : (sheet.hidden = true);
 $("topPill").onclick = openSheet;
+const strip = $("strip");
+function renderStrip(){
+  if(!matchMedia("(min-width:900px)").matches) return;
+  strip.replaceChildren();
+  for(let i = Math.max(0, pos-11); i <= pos && i < history.length; i++){
+    const im = document.createElement("img");
+    im.referrerPolicy = "no-referrer"; im.loading = "lazy"; im.src = history[i].url;
+    if(i === pos) im.className = "on";
+    im.onclick = () => { if(busy) return; const dir = i < pos ? -1 : 1; clearTimeout(timer); pos = i; show(history[i], dir); schedule(); };
+    strip.append(im);
+  }
+  strip.scrollLeft = strip.scrollWidth;
+}
+let lastWheel = 0;
+addEventListener("wheel", e => {
+  if(!panel.hidden || !sheet.hidden || Math.abs(e.deltaY) < 20) return;
+  const now = Date.now(); if(now - lastWheel < 550) return; lastWheel = now;
+  go(e.deltaY > 0 ? 1 : -1); wake();
+}, {passive:true});
+$("helpBtn").onclick = () => { $("help").hidden = false; };
+$("help").onclick = () => { $("help").hidden = true; };
 let idleT;
 function wake(){document.body.classList.remove("idle"); clearTimeout(idleT); idleT = setTimeout(() => { if(panel.hidden && sheet.hidden) document.body.classList.add("idle"); }, 5000)}
 
@@ -1249,7 +1316,12 @@ addEventListener("keydown", e => {
   else if(e.code==="KeyS") toggleFav(currentItem);
   else if(e.code==="KeyI") $("info").click();
   else if(e.code==="KeyM") openSheet();
-  else if(e.code==="Escape") closeUI();
+  else if(e.code==="Escape"){ closeUI(); $("help").hidden = true; }
+  else if(e.code==="KeyD") $("save").click();
+  else if(e.code==="KeyC" && currentItem){ navigator.clipboard?.writeText(currentItem.link || currentItem.url); showToast("Ссылка скопирована"); }
+  else if(e.code==="KeyO" && currentItem) window.open(currentItem.link || currentItem.url, "_blank", "noopener");
+  else if(e.code==="KeyZ") document.body.classList.toggle("fill");
+  else if(e.code==="Slash" || e.key==="?" || e.code==="KeyH") $("help").hidden = !$("help").hidden;
   wake();
 });
 addEventListener("mousemove", wake);
